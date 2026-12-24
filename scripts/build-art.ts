@@ -45,12 +45,14 @@ function printProblems({ problems }: BuildReport): void {
   if (errors.length > 0) console.error(`No pictures were written. Please fix:\n${byFile(errors)}\n`);
 }
 
-function printSummary({ made, kept, removed }: BuildReport, seconds: number): void {
+function printSummary({ made, kept, removed, chosen }: BuildReport, seconds: number): void {
   const names = made.length > 0 && kept.length > 0 ? ` (${made.join(', ')})` : '';
   const all = made.length + kept.length;
   const works = all === 1 ? '1 work' : `${all} works`;
   console.log(`${works}: ${made.length} made${names}, ${kept.length} unchanged, ${seconds.toFixed(1)} s.`);
   if (removed.length > 0) console.log(`Removed the pictures of works that are gone: ${removed.join(', ')}.`);
+  if (chosen.length > 0)
+    console.log(`Colours and letters chosen from the painting: ${chosen.join(', ')}. To see others: node scripts/suggest.ts ${chosen[0]}`);
 }
 
 /** A full disk or a locked folder needs one line. Anything else is a fault in this script, so its trace is shown. */

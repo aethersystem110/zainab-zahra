@@ -14,7 +14,7 @@
   },
   "crop": [0.5036, 0.4289, 1, 0.8473],
   "colours": { "page": "#4a3d3d", "name": "#a3b36c", "ink": "#efe6d8" },
-  "letters": { "zoom": 2.6, "left": [0.677, 0.575], "right": [0.801, 0.722] },
+  "letters": { "zoom": 4, "left": [0.814, 0.689], "right": [0.855, 0.809] },
   "pigments": [
     { "name": "dark brown", "hex": "#463636" },
     { "name": "pale grey", "hex": "#a9a69d" },

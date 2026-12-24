@@ -16,10 +16,10 @@ const MESSAGE_MS = 2600;
 
 /** What one can do with an opened painting. */
 export const createTools = (events: ToolEvents): Tools => {
-  const previous = button('Previous');
+  const previous = button('Previous', { class: 'previous' });
   const next = button('Next');
   const life = button('Life size', { 'aria-pressed': 'false' });
-  const share = button('Share');
+  const share = button('Share', { class: 'share' });
   let timer = 0;
   previous.addEventListener('click', () => events.onStep(-1));
   next.addEventListener('click', () => events.onStep(1));
@@ -29,11 +29,7 @@ export const createTools = (events: ToolEvents): Tools => {
     window.clearTimeout(timer);
     timer = window.setTimeout(() => setText(share, 'Share'), MESSAGE_MS);
   });
-  const node = make(
-    'div', { class: 'tools' },
-    make('div', {}, life, share),
-    make('div', {}, previous, next),
-  );
+  const node = make('div', { class: 'tools' }, share, life, previous, next);
   const show = (work: Work, lifeSize: boolean): void => {
     life.hidden = !work.size;
     life.setAttribute('aria-pressed', String(lifeSize));

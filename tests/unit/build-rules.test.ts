@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { siteErrors, workErrors, workWarnings } from '../../scripts/lib/rules.ts';
 import type { Site, WorkFile } from '../../src/core/types.ts';
 
-const WORK: WorkFile = {
+const WORK = {
   title: 'A kneeling holy man',
   kind: 'miniature',
   date: 'about 1600',
@@ -13,7 +13,7 @@ const WORK: WorkFile = {
     { name: 'blue', hex: '#4f8cc4' },
     { name: 'white', hex: '#efe9dc' },
   ],
-};
+} as const satisfies WorkFile;
 
 const FULL: WorkFile = {
   ...WORK,
@@ -46,8 +46,15 @@ describe('a work.json', () => {
     expect(workErrors(FULL)).toEqual([]);
   });
 
-  it.each(['title', 'kind', 'date', 'colours', 'letters', 'pigments'])('needs %s', (field) => {
+  it.each(['title', 'kind', 'date'])('needs %s', (field) => {
     expect(workErrors(without(WORK, field))).toEqual([`"${field}" is missing.`]);
+  });
+
+  it('may leave colours, letters and pigments to the build', () => {
+    const facts = { title: 'Blue garden', kind: 'abstract', date: '2026' } as const;
+    expect(workErrors(facts)).toEqual([]);
+    expect(workWarnings(facts, { width: 120, height: 200 })).toEqual([]);
+    for (const field of ['colours', 'letters', 'pigments']) expect(workErrors(without(WORK, field))).toEqual([]);
   });
 
   it('names a field it does not know and lists the ones it does', () => {

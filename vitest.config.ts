@@ -6,7 +6,14 @@ export default defineConfig({
     include: ['tests/unit/**/*.test.ts'],
     coverage: {
       provider: 'v8',
-      include: ['src/core/**/*.ts', 'plugins/**/*.ts', 'scripts/lib/**/*.ts'],
+      // The rest of src needs a browser and is tested there, by "npm run e2e".
+      include: [
+        'src/core/**/*.ts',
+        'src/app/{actions,pace,page,pointing,scene,state,tick,wheeling,wishes}.ts',
+        'src/render/{bitmap,flow,noise,trail}.ts',
+        'plugins/**/*.ts',
+        'scripts/lib/**/*.ts',
+      ],
       reporter: ['text', 'html'],
       thresholds: { statements: 80, branches: 80, functions: 80, lines: 80 },
     },

@@ -17,7 +17,6 @@
   "letters": { "zoom": 4, "left": [0.296, 0.093], "right": [0.266, 0.242] },
   "pigments": [
     { "name": "grey blue", "hex": "#5d798e" },
-    { "name": "soft red", "hex": "#ab5846" },
     { "name": "golden yellow", "hex": "#c8a058" },
     { "name": "cream", "hex": "#e4ded2" },
     { "name": "grey", "hex": "#696460" }

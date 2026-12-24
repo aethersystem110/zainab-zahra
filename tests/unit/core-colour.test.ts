@@ -40,8 +40,8 @@ describe('contrast', () => {
 });
 
 describe('ink', () => {
-  it('of every work reads on its own page', () => {
-    const weak = works.filter((w) => contrast(parseHex(w.colours.page), parseHex(w.colours.ink)) < 4.5);
+  it('of every work that names its colours reads on its own page', () => {
+    const weak = works.filter(({ colours }) => colours && contrast(parseHex(colours.page), parseHex(colours.ink)) < 4.5);
     expect(weak.map((w) => w.slug)).toEqual([]);
   });
 

@@ -1,10 +1,10 @@
 /** Looks for the spots of a picture that fill her name well: rich, colourful and clear of the page colour. */
-import { frameOf, pictureOn, placeWords, wordsOf } from '../../src/core/layout.ts';
+import { frameOf, paintingAt, pictureOn } from '../../src/core/layout.ts';
 import { smoothstep } from '../../src/core/math.ts';
+import { nameAt, wordsOf } from '../../src/core/name.ts';
 import type { Colours, Point, Script } from '../../src/core/types.ts';
 import { chroma, hexToRgb, rgbToLab } from './colour.ts';
 import type { Lab } from './colour.ts';
-import { readable } from './og.ts';
 import type { Pixels } from './pixels.ts';
 import { distanceAt } from './words.ts';
 import type { WordSheet } from './words.ts';
@@ -24,16 +24,13 @@ export interface Dots {
   readonly y: Float32Array;
 }
 
-/**
- * The shown picture, reduced, as it looks inside the letters: where a pixel is too close to the page colour,
- * the site moves it toward the name colour.
- */
+/** The shown picture, reduced, and how well each of its pixels stands out from the page. */
 export interface Field {
   readonly width: number;
   readonly height: number;
   /** Lightness, green to red, blue to yellow, relative to the page. */
   readonly off: Float32Array;
-  /** 1 where the painting shows as it is, 0 where the name colour covers most of it. */
+  /** 1 where the painting is clear of the page, 0 where it has the colour of the page and only the outline shows. */
   readonly clear: Float32Array;
   readonly strength: Float32Array;
   /** How much the colour changes from one pixel to the next. */
@@ -43,7 +40,7 @@ export interface Field {
 /** Every value goes from 0, bad, to 1, good. Only `sharpness` is a plain number. */
 export interface Score {
   readonly total: number;
-  /** Share of the letters that keeps the painting's own colours. */
+  /** Share of the letters that stands out from the page. */
   readonly clear: number;
   /** Distance from the page colour. */
   readonly distance: number;
@@ -80,7 +77,10 @@ export interface Search {
   readonly card: number;
 }
 
-/** The limits and weights with which the site decides what is too close to the page. */
+/**
+ * Closer to the page than the first number a colour vanishes in it; from the second on it stands out.
+ * A difference in hue separates letter and page better than one in lightness, so it counts for more.
+ */
 const VANISHING = 0.07;
 const CLEAR = 0.17;
 const WEIGHTS: Lab = [1.1, 1.7, 1.7];
@@ -96,7 +96,8 @@ export function dotsIn(sheet: WordSheet, side: Side, script: Script, aspect: num
   const { cell } = sheet;
   const middles = (length: number): readonly number[] => Array.from({ length: DOTS }, (_, i) => ((i + 0.5) / DOTS) * length);
   const dots = middles(cell.h).flatMap((y) => middles(cell.w).map((x) => [x, y] as const)).filter(([x, y]) => distanceAt(sheet, word, x, y) > 0);
-  const scale = placeWords(sheet, script, frame)[index].rect.w / cell.w / pictureOn(frame.folio, aspect).w;
+  const { rect } = nameAt(sheet, script, frame, paintingAt(frame, aspect))[index];
+  const scale = rect.w / cell.w / pictureOn(frame.folio, aspect, frame.head).w;
   return {
     x: Float32Array.from(dots, ([x]) => (x - cell.w / 2) * scale),
     y: Float32Array.from(dots, ([, y]) => (y - cell.h / 2) * scale),
@@ -122,17 +123,16 @@ const offPage = (lab: Lab, page: Lab): Lab =>
 /** 0 for a pixel that would vanish in the page, 1 for one that is clear of it. */
 export const clearOf = (lab: Lab, page: Lab): number => smoothstep(VANISHING, CLEAR, Math.hypot(...offPage(lab, page)));
 
-export function fieldOf({ data, width, height }: Pixels, colours: Pick<Colours, 'page' | 'name'>): Field {
-  const [page, name] = [rgbToLab(hexToRgb(colours.page)), hexToRgb(colours.name)];
+export function fieldOf({ data, width, height }: Pixels, colours: Pick<Colours, 'page'>): Field {
+  const page = rgbToLab(hexToRgb(colours.page));
   const off = new Float32Array(width * height * 3);
   const clear = new Float32Array(width * height);
   const strength = new Float32Array(width * height);
   for (let i = 0; i < width * height; i++) {
-    const pixel = [data[i * 3]!, data[i * 3 + 1]!, data[i * 3 + 2]!] as const;
-    const drawn = rgbToLab(readable(pixel, page, name));
-    off.set(offPage(drawn, page), i * 3);
-    clear[i] = clearOf(rgbToLab(pixel), page);
-    strength[i] = chroma(drawn);
+    const pixel = rgbToLab([data[i * 3]!, data[i * 3 + 1]!, data[i * 3 + 2]!]);
+    off.set(offPage(pixel, page), i * 3);
+    clear[i] = clearOf(pixel, page);
+    strength[i] = chroma(pixel);
   }
   return { width, height, off, clear, strength, change: changeOf(off, width, height) };
 }
@@ -151,20 +151,31 @@ interface Seen {
 /** Beyond this distance from the page a colour does not get any easier to see. */
 const FAR = 0.36;
 
+/** Called for thousands of spots with about a thousand dots each, so the sums are plain numbers. */
 function look(field: Field, dots: Dots, [atX, atY]: Point, zoom: number): Seen {
-  const scale = field.width / zoom;
-  let [count, clear, distance, length, strength, change, squares] = [0, 0, 0, 0, 0, 0, 0];
-  let [sumL, sumA, sumB] = [0, 0, 0];
+  const { width, height, off } = field;
+  const [left, top, scale] = [atX * width, atY * height, width / zoom];
+  let [count, clear, distance, length, strength, change, squares, sumL, sumA, sumB] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
   for (let i = 0; i < dots.x.length; i++) {
-    const x = Math.floor(atX * field.width + dots.x[i]! * scale);
-    const y = Math.floor(atY * field.height + dots.y[i]! * scale);
-    if (x < 0 || y < 0 || x >= field.width || y >= field.height) continue;
-    const at = y * field.width + x;
-    const [l, a, b] = [field.off[at * 3]!, field.off[at * 3 + 1]!, field.off[at * 3 + 2]!];
-    const apart = Math.hypot(l, a, b);
-    [count, clear, distance, length] = [count + 1, clear + field.clear[at]!, distance + Math.min(FAR, apart), length + apart];
-    [strength, change, squares] = [strength + field.strength[at]!, change + field.change[at]!, squares + apart ** 2];
-    [sumL, sumA, sumB] = [sumL + l, sumA + a, sumB + b];
+    const x = Math.floor(left + dots.x[i]! * scale);
+    const y = Math.floor(top + dots.y[i]! * scale);
+    if (x < 0 || y < 0 || x >= width || y >= height) continue;
+    const at = y * width + x;
+    const l = off[at * 3]!;
+    const a = off[at * 3 + 1]!;
+    const b = off[at * 3 + 2]!;
+    const square = l * l + a * a + b * b;
+    const apart = Math.sqrt(square);
+    count += 1;
+    clear += field.clear[at]!;
+    distance += Math.min(FAR, apart);
+    length += apart;
+    strength += field.strength[at]!;
+    change += field.change[at]!;
+    squares += square;
+    sumL += l;
+    sumA += a;
+    sumB += b;
   }
   const n = Math.max(1, count);
   const middle = Math.hypot(sumL, sumA, sumB);

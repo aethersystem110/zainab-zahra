@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  deckAt, deckIsStill, drag, goTo, hold, isNotch, release, restOf, scrollBy, tickDeck, turn, type Deck,
+  deckAt, deckIsStill, drag, goTo, hold, isNotch, release, restOf, tickDeck, turn, type Deck,
 } from '../../src/core/deck.ts';
-import { allFinite, anyStep, between, seeded, settle, wholeBetween } from './core.fixture.ts';
+import { allFinite, anyStep, between, scrollBy, seeded, settle, wholeBetween } from './core.fixture.ts';
 
 const NOW = 5000;
 

@@ -4,9 +4,9 @@ import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { chroma, contrast, hexToRgb, mix, rgbToLab } from '../../scripts/lib/colour.ts';
 import type { Lab } from '../../scripts/lib/colour.ts';
-import { readable } from '../../scripts/lib/og.ts';
 import type { Pixels } from '../../scripts/lib/pixels.ts';
-import { asLines, draftFrom, draftIn, tidyPoint, toAddByHand } from '../../scripts/lib/suggest-draft.ts';
+import { tidyPoint } from '../../scripts/lib/choose.ts';
+import { asLines, draftFrom, draftIn, toAddByHand } from '../../scripts/lib/suggest-draft.ts';
 import {
   bestLetters, candidatesIn, clearOf, dotsIn, fieldOf, lettersAt, pickApart, scoreSpot,
 } from '../../scripts/lib/suggest-letters.ts';
@@ -131,7 +131,7 @@ describe('the colours of a page', () => {
     const plain = paint(60, 80, () => only);
     const { page, name, ink } = coloursFrom(swatchesIn(plain), edgesOf(plain));
     expect(page).toBe(only);
-    expect(clearOf(rgbToLab(readable(hexToRgb(page), lab(page), hexToRgb(name))), lab(page))).toBe(1);
+    expect(clearOf(lab(name), lab(page))).toBeGreaterThan(0.95);
     expect(name).not.toBe(ink);
   });
 
@@ -159,19 +159,16 @@ const PICTURE = paint(240, 300, (x) => (x < 80 ? PAGE : x < 160 || x % 8 < 4 ? R
 const CARD = 340;
 const wordsFor = (side: Side): readonly Dots[] => [dotsIn(words, side, 'latin', 1.25), dotsIn(words, side, 'urdu', 1.25)];
 const SEARCH: Search = {
-  field: fieldOf(PICTURE, { page: PAGE, name: BLUE }), words: { left: wordsFor('left'), right: wordsFor('right') }, source: 2400, card: CARD,
+  field: fieldOf(PICTURE, { page: PAGE }), words: { left: wordsFor('left'), right: wordsFor('right') }, source: 2400, card: CARD,
 };
 
 describe('a spot for the letters', () => {
   const [vanishing, flat, striped] = [1 / 6, 0.5, 5 / 6].map((x) => scoreSpot(SEARCH, 'left', [x, 0.5], 7));
 
-  it('is judged with the limits the site uses', () => {
-    const [page, name] = [lab(PAGE), hexToRgb(BLUE)];
-    for (const share of [0, 0.1, 0.2, 0.3, 0.45, 0.6, 1]) {
-      const pixel = mix(hexToRgb(PAGE), hexToRgb(RED), share);
-      expect(readable(pixel, page, name)).toEqual(mix(pixel, name, 0.72 * (1 - clearOf(rgbToLab(pixel), page))));
-    }
-    expect([clearOf(page, page), clearOf(lab(RED), page)]).toEqual([0, 1]);
+  it('is clear where the painting stands out from the page, more and more the less it looks like it', () => {
+    const shares = [0, 0.1, 0.2, 0.3, 0.45, 0.6, 1].map((share) => clearOf(rgbToLab(mix(hexToRgb(PAGE), hexToRgb(RED), share)), lab(PAGE)));
+    expect(shares).toEqual(shares.toSorted((one, two) => one - two));
+    expect([shares[0], shares.at(-1)]).toEqual([0, 1]);
   });
 
   it('is better with stripes than flat, and useless in the page colour', () => {

@@ -2,23 +2,20 @@
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { parseArgs } from 'node:util';
-import { frameOf, pictureOn } from '../src/core/layout.ts';
-import type { Colours, Point } from '../src/core/types.ts';
-import { cutPixels, decode } from './lib/pixels.ts';
+import type { Point } from '../src/core/types.ts';
+import { cardWidth, chooseColours, firstSpots, inPainting, searchLetters } from './lib/choose.ts';
+import { decode } from './lib/pixels.ts';
 import type { Pixels } from './lib/pixels.ts';
 import { isMissing, messageOf } from './lib/problems.ts';
 import { isSlug } from './lib/rules.ts';
-import { asLines, draftIn, tidyPoint, toAddByHand } from './lib/suggest-draft.ts';
+import { asLines, draftIn, toAddByHand } from './lib/suggest-draft.ts';
 import type { Draft } from './lib/suggest-draft.ts';
-import { bestLetters, dotsIn, fieldOf, SCREEN, ZOOMS } from './lib/suggest-letters.ts';
-import type { Dots, Letters, Side } from './lib/suggest-letters.ts';
-import { coloursFrom, edgePixels, pigmentsFrom, samplePixels, swatchesOf } from './lib/suggest-palette.ts';
+import { ZOOMS } from './lib/suggest-letters.ts';
+import type { Letters, Side } from './lib/suggest-letters.ts';
 import { drawSheet } from './lib/suggest-sheet.ts';
 import type { Cell } from './lib/suggest-sheet.ts';
 import { shownRect } from './lib/windows.ts';
-import type { Rect } from './lib/windows.ts';
 import { readWords } from './lib/words.ts';
-import type { WordSheet } from './lib/words.ts';
 
 const PROJECT = join(import.meta.dirname, '..');
 const HELP = `node scripts/suggest.ts <slug> [--zoom number]
@@ -30,9 +27,6 @@ const HELP = `node scripts/suggest.ts <slug> [--zoom number]
   --zoom  tries only this enlargement, from 2 to 14. Default: the best of ${ZOOMS.join(', ')}`;
 
 const shortPath = (file: string): string => relative(PROJECT, file);
-
-/** Enough to see stripes and folds, small enough to try thousands of spots in a second. */
-const FIELD_WIDTH = 640;
 
 async function readDraft(file: string): Promise<Draft> {
   try {
@@ -52,22 +46,6 @@ async function readPainting(file: string): Promise<Pixels> {
     throw new Error(`${shortPath(file)} cannot be read as a picture. Open it and export it as JPEG. ${messageOf(error)}`);
   }
 }
-
-async function searchLetters(
-  picture: Pixels, shown: Rect, colours: Colours, sheet: WordSheet, zooms: readonly number[],
-): Promise<{ readonly letters: Letters; readonly card: number }> {
-  const aspect = shown.height / shown.width;
-  const card = pictureOn(frameOf(SCREEN.width, SCREEN.height).folio, aspect).w;
-  const width = Math.min(FIELD_WIDTH, shown.width);
-  const reduced = await cutPixels(picture, shown, { width, height: Math.round(width * aspect) });
-  const words = (side: Side): readonly Dots[] => [dotsIn(sheet, side, 'latin', aspect), dotsIn(sheet, side, 'urdu', aspect)];
-  const search = { field: fieldOf(reduced, colours), words: { left: words('left'), right: words('right') }, source: shown.width, card };
-  return { letters: bestLetters(search, zooms), card };
-}
-
-/** The search counts in shares of the shown part, work.json in shares of the whole painting. */
-const inPainting = (picture: Pixels, shown: Rect) => ([x, y]: Point): Point =>
-  tidyPoint([(shown.left + x * shown.width) / picture.width, (shown.top + y * shown.height) / picture.height]);
 
 /** Three spots for each side, and what work.json has now. */
 function cellsFrom({ zoom, left, right }: Letters, place: (at: Point) => Point, now: Draft['letters']): readonly Cell[] {
@@ -90,19 +68,17 @@ async function suggest(slug: string, zooms: readonly number[]): Promise<void> {
     readDraft(join(folder, 'work.json')), readPainting(join(folder, 'painting.jpg')), readWords(join(PROJECT, 'assets')),
   ]);
   const shown = shownRect(picture, draft.crop);
-  const swatches = swatchesOf(samplePixels(picture, shown));
-  const colours = draft.colours ?? coloursFrom(swatches, swatchesOf(edgePixels(picture, shown)));
-  const pigments = draft.pigments ?? pigmentsFrom(swatches);
-  const { letters, card } = await searchLetters(picture, shown, colours, sheet, zooms);
-  const [left, right] = [letters.left[0], letters.right[0]];
-  if (!left || !right) throw new Error('No spot of this painting could be judged. Is the shown part very small?');
+  const { colours, pigments } = chooseColours(picture, shown, draft);
+  const letters = await searchLetters(picture, shown, colours, sheet, zooms);
   const place = inPainting(picture, shown);
+  const best = firstSpots(letters, place);
   const target = join(PROJECT, '.cache', 'suggest', `${slug}.jpg`);
   await mkdir(join(PROJECT, '.cache', 'suggest'), { recursive: true });
-  await writeFile(target, await drawSheet({ picture, shown, card, colours, pigments, cells: cellsFrom(letters, place, draft.letters) }, sheet));
+  const cells = cellsFrom(letters, place, draft.letters);
+  await writeFile(target, await drawSheet({ picture, shown, card: cardWidth(shown), colours, pigments, cells }, sheet));
   const lines: Draft = {
     ...(draft.colours ? {} : { colours }),
-    letters: { zoom: letters.zoom, left: place(left.at), right: place(right.at) },
+    letters: best,
     ...(draft.pigments ? {} : { pigments }),
   };
   const seen = `${slug}: ${shown.width} x ${shown.height} pixels shown. Have a look at ${shortPath(target)}.`;

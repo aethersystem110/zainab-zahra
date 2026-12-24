@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { join } from 'node:path';
-import { hexToRgb, rgbToLab } from '../../scripts/lib/colour.ts';
-import { mirrored, readable } from '../../scripts/lib/og.ts';
+import { mirrored } from '../../scripts/lib/og.ts';
 import { OG, RULED, ogLayout, scriptAt } from '../../scripts/lib/og-layout.ts';
 import { distanceAt, readWords } from '../../scripts/lib/words.ts';
+import { TUCK } from '../../src/core/name.ts';
 
 const words = await readWords(join(import.meta.dirname, '../../assets'));
 const ruled = RULED.reduce((sum, { pixels }) => sum + pixels, 0);
@@ -56,16 +56,16 @@ describe('the layout of the picture for shared links', () => {
     expect(names[0].x).toBeLessThan(names[1].x);
   });
 
-  it.each([0.6, 1, 1.35, 1.7, 2.4])('keeps both words clear of the lines and the border at aspect %f', (aspect) => {
+  it.each([0.6, 1, 1.35, 1.7, 2.4])('keeps both words inside the border and tucks their inner ends behind the frame at aspect %f', (aspect) => {
     for (const script of ['latin', 'urdu'] as const) {
       const { painting, names } = ogLayout(aspect, script, words);
       const free = painting.left - ruled;
       names.forEach(({ word, x, y, scale }, side) => {
         const halfWidth = (words.words[word].width * words.cell.w * scale) / 2;
         const halfHeight = (words.words[word].height * words.cell.h * scale) / 2;
-        const [from, to] = side === 0 ? [0, free] : [OG.width - free, OG.width];
-        expect(x - halfWidth).toBeGreaterThan(from + 8);
-        expect(x + halfWidth).toBeLessThan(to - 8);
+        const [outer, inner] = side === 0 ? [x - halfWidth, x + halfWidth] : [OG.width - x - halfWidth, OG.width - x + halfWidth];
+        expect(outer).toBeGreaterThan(24);
+        expect(inner - free).toBeCloseTo((TUCK[word] * (painting.width + 2 * ruled)) / 330, 6);
         expect(y - halfHeight).toBeGreaterThan(40);
         expect(y + halfHeight).toBeLessThan(OG.height - 40);
       });
@@ -82,21 +82,6 @@ describe('the layout of the picture for shared links', () => {
       expect(lines[0]?.size).toBeCloseTo(lines[1]?.size ?? 0, 6);
       expect(lines[0]?.baseline).toBeCloseTo(lines[1]?.baseline ?? 0, 6);
     }
-  });
-});
-
-describe('the colour inside the letters', () => {
-  const page = hexToRgb('#c96a33');
-  const name = hexToRgb('#4f8cc4');
-  const pageLab = rgbToLab(page);
-
-  it('moves toward the name colour where it would vanish in the page', () => {
-    const [lightness, a, b] = rgbToLab(readable(page, pageLab, name));
-    expect(Math.hypot(lightness - pageLab[0], a - pageLab[1], b - pageLab[2])).toBeGreaterThan(0.1);
-  });
-
-  it('leaves a colour alone that is far from the page', () => {
-    expect(readable([240, 235, 220], pageLab, name)).toEqual([240, 235, 220]);
   });
 });
 

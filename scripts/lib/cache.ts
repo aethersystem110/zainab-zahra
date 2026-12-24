@@ -18,12 +18,12 @@ export interface CacheEntry {
 export type Cache = Readonly<Record<string, CacheEntry>>;
 
 /**
- * Stands for everything besides the content that shapes the pictures: this script, the word sheet, sharp and the
+ * Stands for everything besides the content that shapes the pictures: these scripts, the word sheet, sharp and the
  * size of the seed.
  * Taken from the files themselves, because a number to raise by hand is forgotten sooner or later.
  */
 export async function makerVersion(assets: string): Promise<string> {
-  const scripts = (await readdir(import.meta.dirname)).filter((name) => name.endsWith('.ts') && !name.startsWith('suggest-'));
+  const scripts = (await readdir(import.meta.dirname)).filter((name) => name.endsWith('.ts'));
   const files = [
     ...scripts.toSorted().map((name) => join(import.meta.dirname, name)),
     ...WORD_FILES.map((name) => join(assets, name)),

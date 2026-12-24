@@ -36,6 +36,26 @@ test('the plain page works without the painted one and has no known barriers', a
   expect(await problems(page)).toEqual([]);
 });
 
+test('on the plain page Tab reaches every painting, also when the painted page was there before', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 700 });
+  await open(page);
+  const awake = (): Promise<number> =>
+    page.locator('.works a').evaluateAll((links) => links.filter((link) => (link as HTMLElement).tabIndex >= 0).length);
+  expect(await awake()).toBe(1);
+  await page.setViewportSize({ width: 320, height: 250 });
+  await expect(page.locator('#stage')).toBeHidden();
+  const reached = new Set<string>();
+  for (let i = 0; i < 60; i++) {
+    await page.keyboard.press('Tab');
+    const slug = await page.evaluate(() => document.activeElement?.closest<HTMLElement>('.work')?.dataset['slug']);
+    if (slug) reached.add(slug);
+  }
+  expect(reached.size).toBe(await page.locator('.works .work').count());
+  await page.setViewportSize({ width: 900, height: 700 });
+  await atRest(page);
+  expect(await awake()).toBe(1);
+});
+
 test('a wrong address says so and leads back', async ({ page }) => {
   const answer = await page.goto('./work/nothing-like-this/');
   expect(answer?.status()).toBe(404);

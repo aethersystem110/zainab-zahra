@@ -3,6 +3,7 @@ import { groundAt, type Ground } from '../core/ground.ts';
 import type { Frame } from '../core/layout.ts';
 import type { Spring } from '../core/math.ts';
 import { sequenceOf, type Sequence } from '../core/sequence.ts';
+import type { Rgb } from '../core/colour.ts';
 import type { Colours, Kind, Work } from '../core/types.ts';
 import { FIT, type View } from '../core/zoom.ts';
 import { EMPTY_TRAIL, type Trail } from '../render/trail.ts';
@@ -10,8 +11,9 @@ import { EMPTY_TRAIL, type Trail } from '../render/trail.ts';
 export type Filter = 'all' | Kind;
 export type Mode = 'deck' | 'work' | 'about';
 
-/** The page takes another colour, brushed over the old one. */
+/** The page of one folio takes a colour from its palette, brushed over the old one. At f = 1 it wears it. */
 export interface Wash {
+  readonly slot: number;
   readonly from: Colours;
   readonly to: Colours;
   readonly f: number;
@@ -24,6 +26,18 @@ export interface Intro {
   readonly waited: number;
 }
 
+/** One colour of the painting stays while the others step back into the page. */
+export interface Only {
+  /** The dab the pointer went to last, and since when it has been there, in milliseconds. */
+  readonly asked: string | null;
+  readonly since: number;
+  /** The colour that is kept, once the pointer has rested on its dab. */
+  readonly kept: string | null;
+  /** The same colour on its way from dab to dab, in OKLab. */
+  readonly lab: Rgb | null;
+  readonly amount: number;
+}
+
 export interface AppState {
   readonly works: readonly Work[];
   readonly frame: Frame;
@@ -34,6 +48,8 @@ export interface AppState {
   /** A filter that waits until the deck has squared up. */
   readonly nextFilter: Filter | null;
   readonly deck: Deck;
+  /** When a folio was last turned for a visitor who wants less motion, in milliseconds. */
+  readonly calmTurn: number;
   readonly sequence: Sequence;
   readonly ground: Ground;
   readonly intro: Intro;
@@ -43,6 +59,10 @@ export interface AppState {
   readonly away: number;
   /** 0 = the painting, 1 = the back of the folio. */
   readonly turned: Spring;
+  /** The folio with the text about her on its back. */
+  readonly turnedSlot: number;
+  /** How high that text is, in pixels, as soon as it has been measured. */
+  readonly aboutHeight: number;
   /** 0 = fanned out, 1 = one pile. */
   readonly squared: Spring;
   /** 0 = opened size, 1 = real size. */
@@ -53,7 +73,9 @@ export interface AppState {
   readonly pixelsPerMm: number;
   readonly view: View;
   readonly viewTarget: View;
-  readonly lift: { readonly slot: number; readonly amount: number } | null;
+  /** How far up each folio behind is, from 0 to 1, by slot. Those at rest are not in it. */
+  readonly lifts: ReadonlyMap<number, number>;
+  /** The folio under the pointer. */
   readonly liftSlot: number | null;
   readonly tilt: readonly [number, number];
   readonly tiltTarget: readonly [number, number];
@@ -63,10 +85,11 @@ export interface AppState {
   readonly detail: ReadonlyMap<number, number>;
   /** How much of the full scan is mixed into the front painting. */
   readonly scan: number;
-  readonly only: { readonly hex: string | null; readonly amount: number };
+  readonly only: Only;
+  /** The dab under the pointer. */
   readonly onlyHex: string | null;
   readonly wash: Wash | null;
-  /** The page colour a visitor picked from the painting, for the front folio only. */
+  /** The page colour a visitor has picked from the painting in front. The page is painted as soon as it can be. */
   readonly tint: { readonly slot: number; readonly colours: Colours } | null;
   readonly trail: Trail;
 }
@@ -94,12 +117,15 @@ export const startState = ({ works, frame, calm, mode, work, pixelsPerMm }: Star
   filter: 'all',
   nextFilter: null,
   deck: deckAt(work),
+  calmTurn: -1e9,
   sequence: sequenceOf(works.map((_, i) => i)),
   ground: groundAt(work),
   intro: calm || mode !== 'deck' ? INTRO_DONE : INTRO_START,
   open: mode === 'work' ? FULL : REST,
   away: 0,
   turned: mode === 'about' ? FULL : REST,
+  turnedSlot: work,
+  aboutHeight: Infinity,
   squared: REST,
   life: REST,
   lifeSize: false,
@@ -107,7 +133,7 @@ export const startState = ({ works, frame, calm, mode, work, pixelsPerMm }: Star
   pixelsPerMm,
   view: FIT,
   viewTarget: FIT,
-  lift: null,
+  lifts: new Map(),
   liftSlot: null,
   tilt: [0, 0],
   tiltTarget: [0, 0],
@@ -115,7 +141,7 @@ export const startState = ({ works, frame, calm, mode, work, pixelsPerMm }: Star
   lensOn: false,
   detail: new Map(),
   scan: 0,
-  only: { hex: null, amount: 0 },
+  only: { asked: null, since: 0, kept: null, lab: null, amount: 0 },
   onlyHex: null,
   wash: null,
   tint: null,
@@ -124,3 +150,9 @@ export const startState = ({ works, frame, calm, mode, work, pixelsPerMm }: Star
 
 export const setOf = (works: readonly Work[], filter: Filter): readonly number[] =>
   works.flatMap((work, i) => (filter === 'all' || work.kind === filter ? [i] : []));
+
+const FILTERS: readonly Filter[] = ['all', 'miniature', 'abstract'];
+
+/** What a visitor can choose to see. With paintings of only one kind there is no choice. */
+export const filtersFor = (works: readonly Work[]): readonly Filter[] =>
+  FILTERS.every((filter) => setOf(works, filter).length > 0) ? FILTERS : [];

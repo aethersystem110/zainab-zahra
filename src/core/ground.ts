@@ -8,20 +8,18 @@ export interface Ground {
   readonly f: number;
 }
 
-/** A full change of colour never takes less than this, so fast scrolling cannot flicker. */
-const SHORTEST = 0.36;
+/** A full change of colour never takes less than these seconds, so fast scrolling cannot flicker. */
+export const SHORTEST = 0.36;
 
 export const groundAt = (slot: number): Ground => ({ from: slot, to: slot, f: 0 });
 
 const share = (from: number, to: number, pos: number): number =>
   from === to ? 0 : clamp((pos - from) / (to - from), 0, 1);
 
-const depart = (page: number, pos: number, target: number): Ground => {
-  const way = pos - page;
-  if (Math.abs(way) < 1e-4) return groundAt(page);
-  const direction = Math.sign(way);
-  const far = Math.abs(target - page) > 1.5 && Math.sign(target - page) === direction;
-  return { from: page, to: far ? Math.round(target) : page + direction, f: 0 };
+/** The next change goes towards the page the deck is heading for, even while the deck still swings the other way. */
+const depart = (page: number, target: number): Ground => {
+  const way = target - page;
+  return { from: page, to: Math.abs(way) > 1.5 ? Math.round(target) : page + Math.sign(way), f: 0 };
 };
 
 /**
@@ -30,7 +28,7 @@ const depart = (page: number, pos: number, target: number): Ground => {
  */
 export const tickGround = (ground: Ground, pos: number, target: number, dt: number): Ground => {
   const done = ground.f >= 1 ? ground.to : ground.f <= 0 ? ground.from : null;
-  const g = done === null ? ground : depart(done, pos, target);
+  const g = done === null ? ground : depart(done, target);
   if (g.from === g.to) return g;
   // the deck will rest on a page this change skips: go to the nearer end, and set off again from there
   const skipped = Number.isInteger(target) && (target - g.from) * (target - g.to) < 0;

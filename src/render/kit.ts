@@ -1,4 +1,4 @@
-import type { WordSheet } from '../core/layout.ts';
+import type { WordSheet } from '../core/name.ts';
 import type { Work } from '../core/types.ts';
 import { createPrograms, createTarget, textureFromBytes, type Gl, type Program } from './gl.ts';
 import { NOISE_SIZE, noiseBytes } from './noise.ts';

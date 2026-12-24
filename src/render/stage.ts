@@ -1,4 +1,4 @@
-import type { WordSheet } from '../core/layout.ts';
+import type { WordSheet } from '../core/name.ts';
 import type { Work } from '../core/types.ts';
 import { fetchBitmap } from './bitmap.ts';
 import { textureFromBitmap, type Gl } from './gl.ts';
@@ -20,7 +20,8 @@ export interface StageParts {
   readonly sheet: WordSheet;
   readonly wordsUrl: string;
   readonly base: string;
-  readonly megabytes: number;
+  /** Memory for pictures on the graphics card, in megabytes. */
+  readonly room: number;
   /** Called when a picture has arrived. */
   readonly onChange: () => void;
 }
@@ -40,8 +41,8 @@ const fetchWords = async (url: string, left = TRIES): Promise<ImageBitmap> => {
 };
 
 export const createStage = (parts: StageParts): Stage => {
-  const { gl, works, sheet, wordsUrl, base, megabytes, onChange } = parts;
-  const store = createStore(gl, works, base, megabytes, onChange);
+  const { gl, works, sheet, wordsUrl, base, room, onChange } = parts;
+  const store = createStore(gl, works, base, room, onChange);
   const kit = createKit(gl, sheet, works, store);
   const renderer = createRenderer(kit);
   let words = false;

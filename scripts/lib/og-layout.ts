@@ -1,7 +1,8 @@
 /** Where everything goes in the 1200 x 630 picture for shared links. */
+import { TUCK, wordsOf } from '../../src/core/name.ts';
 import type { Colours, Script } from '../../src/core/types.ts';
 import type { Rect, Size } from './windows.ts';
-import type { Word, WordId, WordSheet } from './words.ts';
+import type { WordId, WordSheet } from './words.ts';
 
 export const OG: Size = { width: 1200, height: 630 };
 
@@ -18,18 +19,10 @@ const PAINTING_HEIGHT = 470;
 /** A wide painting gets lower rather than taking the room of the words. */
 const PAINTING_WIDTH = 440;
 
-interface Pair {
-  readonly left: WordId;
-  readonly right: WordId;
-  /** How much of the space beside the painting the wider word fills. */
-  readonly fill: number;
-}
-
-const PAIRS: Readonly<Record<Script, Pair>> = {
-  latin: { left: 'zainab', right: 'zahra', fill: 0.88 },
-  // Urdu reads from right to left, so her first name stands on the right.
-  urdu: { left: 'zahraUrdu', right: 'zainabUrdu', fill: 0.88 },
-};
+/** From the edge of the picture to the first letter. */
+const MARGIN = 34;
+/** The words are not higher than this share of the picture. */
+const TALLEST = 0.62;
 
 export interface NamePlace {
   readonly word: WordId;
@@ -57,26 +50,36 @@ function placePainting(aspect: number): Rect {
   return { left: (OG.width - width) / 2, top: (OG.height - height) / 2, width, height };
 }
 
-function placeNames(room: number, script: Script, sheet: WordSheet): readonly [NamePlace, NamePlace] {
-  const { left, right, fill } = PAIRS[script];
-  const pair = [sheet.words[left], sheet.words[right]] as const;
-  const size = (room * fill) / Math.max(...pair.map(({ width, em }) => width / em));
+/** The words reach from the margins to a little way behind the painting, as on the site. */
+function placeNames({ left, width }: Rect, script: Script, sheet: WordSheet): readonly [NamePlace, NamePlace] {
+  const ids = wordsOf(script);
+  const line = width / 330;
+  const sizeOf = (id: WordId): number => {
+    const { width: wide, height: high, em } = sheet.words[id];
+    const tall = (high * sheet.cell.h) / (sheet.cell.w * em);
+    return Math.min(((left - MARGIN + TUCK[id] * line) * em) / wide, (OG.height * TALLEST) / tall);
+  };
+  const size = Math.min(...ids.map(sizeOf));
   // Both words share a baseline; together they are centred beside the painting.
-  const ascent = Math.max(...pair.map((word) => word.ascent));
-  const descent = Math.max(...pair.map((word) => word.descent));
+  const [ascent, descent] = [Math.max(...ids.map((id) => sheet.words[id].ascent)), Math.max(...ids.map((id) => sheet.words[id].descent))];
   const baseline = OG.height / 2 + ((ascent - descent) / 2) * size;
-  const place = (id: WordId, word: Word, x: number): NamePlace => ({
-    word: id,
-    x,
-    y: baseline - ((word.ascent - word.descent) / 2) * size,
-    scale: size / (word.em * sheet.cell.w),
-  });
-  return [place(left, pair[0], room / 2), place(right, pair[1], OG.width - room / 2)];
+  const place = (id: WordId, side: -1 | 1): NamePlace => {
+    const word = sheet.words[id];
+    const fromMiddle = OG.width / 2 - left - TUCK[id] * line + (word.width / word.em) * size / 2;
+    return {
+      word: id,
+      x: OG.width / 2 + side * fromMiddle,
+      y: baseline - ((word.ascent - word.descent) / 2) * size,
+      scale: size / (word.em * sheet.cell.w),
+    };
+  };
+  return [place(ids[0], -1), place(ids[1], 1)];
 }
 
 /** `aspect` is the height of the shown picture divided by its width. */
 export function ogLayout(aspect: number, script: Script, sheet: WordSheet): OgLayout {
   const painting = placePainting(aspect);
   const lines = RULED.reduce((sum, { pixels }) => sum + pixels, 0);
-  return { painting, names: placeNames(painting.left - lines, script, sheet) };
+  const framed = { ...painting, left: painting.left - lines, width: painting.width + 2 * lines };
+  return { painting, names: placeNames(framed, script, sheet) };
 }

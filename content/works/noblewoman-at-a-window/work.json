@@ -14,7 +14,6 @@
   "colours": { "page": "#f3b533", "name": "#c8452c", "ink": "#2a1c0c" },
   "letters": { "zoom": 6, "left": [0.403, 0.841], "right": [0.542, 0.915] },
   "pigments": [
-    { "name": "bright yellow", "hex": "#ffc933" },
     { "name": "orange red", "hex": "#ee5d2e" },
     { "name": "moss green", "hex": "#8e9744" },
     { "name": "rose pink", "hex": "#ca8391" },

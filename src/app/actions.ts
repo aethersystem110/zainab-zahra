@@ -1,25 +1,28 @@
 import { inkFor, parseHex, toHex } from '../core/colour.ts';
-import { deckAt, drag, goTo, hold, release, restOf, scrollBy, turn } from '../core/deck.ts';
-import { groundAt } from '../core/ground.ts';
+import { drag, goTo, hold, release, restOf, turn } from '../core/deck.ts';
 import { openedPicture, type Frame } from '../core/layout.ts';
 import { clamp } from '../core/math.ts';
-import { sequenceOf, slotOf, workAt } from '../core/sequence.ts';
+import { pushed, type Push } from '../core/push.ts';
+import { refilter, slotOf, workAt } from '../core/sequence.ts';
 import type { Colours, Work } from '../core/types.ts';
 import { FIT, maxZoom, panBy, zoomAt, type Bounds } from '../core/zoom.ts';
 import { EMPTY_TRAIL } from '../render/trail.ts';
-import { coloursAt, lifeRectOf } from './scene.ts';
-import { INTRO_DONE, setOf, type AppState, type Filter } from './state.ts';
+import { wishedAt } from './page.ts';
+import { lifeRectOf } from './scene.ts';
+import { setOf, type AppState, type Filter } from './state.ts';
 
 export const frontSlot = (state: AppState): number => restOf(state.deck);
 export const frontWork = (state: AppState): number => workAt(state.sequence, frontSlot(state));
 export const workInFront = (state: AppState): Work => state.works[frontWork(state)]!;
 
 /**
- * The deck listens unless a painting is just opening or its back is turned to us. A painting that was
- * pushed away must be back on its folio first, or the rest of that push would turn the deck as well.
+ * The deck listens unless a painting is just opening or its back is turned to us. A painting that is half way
+ * back on its folio is far enough. samePush: the painting was pushed away by clicks of the wheel that still go on;
+ * the rest of those must not turn the deck as well.
  */
-const deckListens = (state: AppState, back = 0.06): boolean => {
-  if (state.mode === 'about' || state.turned.x > 0.04) return false;
+const deckListens = (state: AppState, samePush = false): boolean => {
+  const back = samePush ? 0.06 : 0.5;
+  if (state.mode === 'about' || state.turned.x > back) return false;
   return state.mode === 'work' ? state.open.x > 0.8 : state.open.x < back;
 };
 
@@ -33,21 +36,21 @@ const putAway = (state: AppState): AppState => ({
   lifeSize: false,
   lifeShift: CENTRED,
   onlyHex: null,
-  wash: null,
   lensOn: false,
   liftSlot: null,
   trail: EMPTY_TRAIL,
 });
 
 /** Real size stays on from one painting to the next, so that they can be compared. */
-export const step = (state: AppState, folios: number, now: number): AppState => {
-  if (!deckListens(state, 0.5)) return state;
+export const step = (state: AppState, folios: number, now: number, samePush = false): AppState => {
+  if (!deckListens(state, samePush)) return state;
   const next = { ...putAway(state), deck: turn(state.deck, folios, now) };
   return { ...next, lifeSize: state.lifeSize && Boolean(workInFront(next).size) };
 };
 
-export const scroll = (state: AppState, pixels: number, now: number): AppState =>
-  deckListens(state) ? { ...putAway(state), deck: scrollBy(state.deck, pixels, now) } : state;
+/** One step of a push on a trackpad. */
+export const scroll = (state: AppState, push: Push, now: number): AppState =>
+  push.phase === 'echo' || !deckListens(state) ? state : { ...putAway(state), deck: pushed(state.deck, push, now) };
 
 export const grab = (state: AppState, now: number): AppState =>
   deckListens(state) ? { ...putAway(state), deck: hold(state.deck, now) } : state;
@@ -64,37 +67,34 @@ export const dragLength = (frame: Frame): number => 0.88 * (frame.vh - frame.fol
 export const bringForward = (state: AppState, slot: number): AppState =>
   deckListens(state) ? { ...putAway(state), deck: goTo(state.deck, slot) } : state;
 
-export const openFront = (state: AppState): AppState => {
-  const rest = restOf(state.deck);
-  const nearlyThere = Math.abs(state.deck.pos.x - rest) < 0.03;
-  const settledState = nearlyThere ? { ...state, deck: deckAt(rest), ground: groundAt(rest) } : state;
-  return { ...putAway(settledState), mode: 'work', intro: INTRO_DONE, nextFilter: null };
-};
+export const openFront = (state: AppState): AppState => ({
+  ...putAway(state),
+  mode: 'work',
+  nextFilter: null,
+  deck: goTo(state.deck, frontSlot(state)),
+});
 
+/** Back to the deck. A page that wears a colour from the palette gets its own one back. */
 export const close = (state: AppState): AppState =>
-  state.mode === 'deck'
-    ? state
-    : { ...putAway(state), mode: 'deck', deck: goTo(state.deck, restOf(state.deck)) };
+  state.mode === 'deck' ? state : { ...putAway(state), mode: 'deck', tint: null, deck: goTo(state.deck, frontSlot(state)) };
 
 export const showAbout = (state: AppState): AppState => ({
   ...putAway(state),
   mode: 'about',
-  intro: INTRO_DONE,
   nextFilter: null,
-  deck: goTo(state.deck, restOf(state.deck)),
+  tint: null,
+  deck: goTo(state.deck, frontSlot(state)),
+  turnedSlot: frontSlot(state),
 });
 
-/** Puts a work in front, whatever the filter says. Near ones are turned to, far ones are just there. */
+/** Puts a work in front, whatever the filter says. */
 export const goToWork = (state: AppState, work: number): AppState => {
-  const here = frontSlot(state);
   if (frontWork(state) === work) return state;
-  const inSet = slotOf(state.sequence, work, here);
-  const base = { ...state, nextFilter: null, ...(inSet === null ? { filter: 'all' as const, tint: null } : {}) };
-  const sequence = inSet === null ? sequenceOf(setOf(state.works, 'all'), here, work) : state.sequence;
-  const slot = inSet ?? here;
-  const near = inSet !== null && Math.abs(slot - here) <= 3;
-  const deck = near ? goTo(state.deck, slot) : deckAt(slot);
-  return { ...putAway(base), sequence, deck, ground: near ? state.ground : groundAt(slot), detail: near ? state.detail : new Map() };
+  const here = frontSlot(state);
+  const known = slotOf(state.sequence, work, here);
+  const sequence = known === null ? refilter(state.sequence, setOf(state.works, 'all'), here).seq : state.sequence;
+  const deck = goTo(state.deck, known ?? slotOf(sequence, work, here) ?? here);
+  return { ...putAway(state), nextFilter: null, filter: known === null ? 'all' : state.filter, sequence, deck };
 };
 
 export const pickFilter = (state: AppState, filter: Filter): AppState => {
@@ -155,17 +155,19 @@ export const pan = (state: AppState, dx: number, dy: number): AppState => {
   return { ...state, viewTarget, view: still ? viewTarget : state.view };
 };
 
-export const isolate = (state: AppState, hex: string | null): AppState =>
-  state.onlyHex === hex ? state : { ...state, onlyHex: hex };
+/** Everything but one colour steps back into the page. Of the page's own colour nothing would be left to see. */
+export const isolate = (state: AppState, hex: string | null): AppState => {
+  const onlyHex = hex === state.tint?.colours.page ? null : hex;
+  return state.onlyHex === onlyHex ? state : { ...state, onlyHex };
+};
 
-/** One of the painting's colours becomes the page. Null gives the page its own colour back. */
+/** One of the painting's colours becomes the page, and the painting is whole again. Null gives the page its own colour back. */
 export const paintPage = (state: AppState, hex: string | null): AppState => {
   const slot = frontSlot(state);
-  const own = workInFront(state).colours;
-  const from = coloursAt(state, slot);
-  const to: Colours = hex ? { ...own, page: hex, ink: toHex(inkFor(parseHex(hex))) } : own;
-  if (from.page === to.page) return state;
-  return { ...state, wash: { from, to, f: 0 }, tint: hex ? { slot, colours: to } : null };
+  if (hex === null) return state.tint === null ? state : { ...state, onlyHex: null, tint: null };
+  if (wishedAt(state, slot).page === hex) return state;
+  const colours: Colours = { ...workInFront(state).colours, page: hex, ink: toHex(inkFor(parseHex(hex))) };
+  return { ...state, onlyHex: null, tint: { slot, colours } };
 };
 
 export const setLifeSize = (state: AppState, on: boolean): AppState => ({

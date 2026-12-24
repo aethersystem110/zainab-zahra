@@ -73,6 +73,42 @@ test('the text about her leaves the menu free in every window', async ({ page })
   expect(await inEveryWindow(page, 'about')).toEqual([]);
 });
 
+test('the painted page is never empty while its window changes size', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>('#stage')!;
+    const gl = canvas.getContext('webgl2')!;
+    const seen: string[] = [];
+    // called after the page's own observer, and before the browser shows this frame
+    new ResizeObserver(() => {
+      const pixel = new Uint8Array(4);
+      gl.readPixels(4, 4, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      seen.push(pixel.slice(0, 3).join());
+    }).observe(canvas);
+    Object.assign(window, { seen });
+  });
+  for (let width = 1300; width > 900; width -= 40) {
+    await page.setViewportSize({ width, height: 700 });
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  }
+  // the first report only says how large the canvas is; nothing has changed then
+  const [, ...seen] = await page.evaluate(() => (window as unknown as { seen: readonly string[] }).seen);
+  expect(seen.length).toBeGreaterThan(5);
+  expect(seen.filter((colour) => colour === '0,0,0')).toEqual([]);
+});
+
+test('the painted page is as sharp as the screen its window is moved to', async ({ page }) => {
+  await page.setViewportSize({ width: 700, height: 460 });
+  await open(page);
+  const sharpness = (): Promise<number> =>
+    page.locator('#stage').evaluate((canvas) => (canvas as HTMLCanvasElement).width / canvas.clientWidth);
+  expect(await sharpness()).toBeCloseTo(1, 1);
+  const screen = await page.context().newCDPSession(page);
+  // an emulated screen tells the page about itself only together with another size
+  await screen.send('Emulation.setDeviceMetricsOverride', { width: 701, height: 460, deviceScaleFactor: 2, mobile: false });
+  await expect.poll(sharpness).toBeCloseTo(2, 1);
+});
+
 test('a very small window shows the plain page, which scrolls, until there is room again', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 250 });
   await page.goto('./');

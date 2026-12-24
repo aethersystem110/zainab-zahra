@@ -1,10 +1,11 @@
 /** One picture to judge suggestions by: her name filled with each spot, at the size it has on a laptop. */
 import sharp from 'sharp';
 import type { OverlayOptions } from 'sharp';
-import { frameOf, placeWords, wordsOf } from '../../src/core/layout.ts';
+import { frameOf, paintingAt } from '../../src/core/layout.ts';
+import { nameAt, wordsOf } from '../../src/core/name.ts';
 import type { Colours, LetterWindow, Pigment, Point, Script } from '../../src/core/types.ts';
-import { hexToRgb, mix, rgbToLab } from './colour.ts';
-import { mirrored, readable } from './og.ts';
+import { hexToRgb, mix } from './colour.ts';
+import { mirrored, OUTLINE, OUTLINE_STRENGTH } from './og.ts';
 import { cut, cutPixels } from './pixels.ts';
 import type { Pixels } from './pixels.ts';
 import { SCREEN, SIDES } from './suggest-letters.ts';
@@ -37,7 +38,6 @@ export interface SheetSource {
 const PANEL = 380;
 const CELL = { width: 500, height: 530 } as const;
 const COLUMNS = 3;
-const OUTLINE = 1.6;
 
 const share = (value: number): number => Math.min(1, Math.max(0, value));
 const escaped = (words: string): string => words.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -59,26 +59,27 @@ async function fillFor({ picture, shown, card }: SheetSource, { at, zoom }: Cell
 }
 
 /** One word around its middle, as a picture with soft edges. */
-function drawWord(sheet: WordSheet, side: Side, script: Script, { detail, window }: Fill, colours: Colours) {
+function drawWord(sheet: WordSheet, side: Side, script: Script, { detail, window }: Fill, { colours, shown }: SheetSource) {
   const index = SIDES.indexOf(side) as 0 | 1;
   const word = sheet.words[wordsOf(script)[index]];
-  const { rect } = placeWords(sheet, script, frameOf(SCREEN.width, SCREEN.height))[index];
+  const frame = frameOf(SCREEN.width, SCREEN.height);
+  const { rect } = nameAt(sheet, script, frame, paintingAt(frame, shown.height / shown.width))[index];
   const scale = rect.w / sheet.cell.w;
   const width = Math.ceil(word.width * rect.w) + 6;
   const height = Math.ceil(word.height * rect.h) + 6;
-  const [page, name, ink] = [rgbToLab(hexToRgb(colours.page)), hexToRgb(colours.name), hexToRgb(colours.ink)];
+  const ink = hexToRgb(colours.ink);
   const data = Buffer.alloc(width * height * 4);
   for (let i = 0; i < width * height; i++) {
     const dx = (i % width) + 0.5 - width / 2;
     const dy = Math.floor(i / width) + 0.5 - height / 2;
     const inside = scale * distanceAt(sheet, word, dx / scale + sheet.cell.w / 2, dy / scale + sheet.cell.h / 2);
-    const line = 0.85 * share(OUTLINE / 2 + 0.5 - Math.abs(inside));
+    const line = OUTLINE_STRENGTH * share(OUTLINE / 2 + 0.5 - Math.abs(inside));
     const alpha = line + share(inside + 0.5) * (1 - line);
     if (alpha === 0) continue;
     const x = mirrored(Math.floor(window.u * detail.width + dx), detail.width);
     const y = mirrored(Math.floor(window.v * detail.height + dy), detail.height);
     const from = (y * detail.width + x) * 3;
-    const pixel = readable([detail.data[from]!, detail.data[from + 1]!, detail.data[from + 2]!], page, name);
+    const pixel = [detail.data[from]!, detail.data[from + 1]!, detail.data[from + 2]!] as const;
     data.set([...mix(pixel, ink, line / alpha), Math.round(alpha * 255)], i * 4);
   }
   return { data, width, height };
@@ -90,7 +91,7 @@ async function drawCell(source: SheetSource, cell: Cell, position: number, sheet
   const left = PANEL + (position % COLUMNS) * CELL.width;
   const top = Math.floor(position / COLUMNS) * CELL.height;
   const place = (script: Script, middle: number): OverlayOptions => {
-    const { data, width, height } = drawWord(sheet, cell.side, script, fill, source.colours);
+    const { data, width, height } = drawWord(sheet, cell.side, script, fill, source);
     return {
       input: data,
       raw: { width, height, channels: 4 },

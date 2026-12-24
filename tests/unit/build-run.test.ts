@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildArt } from '../../scripts/lib/build.ts';
 import type { BuildReport } from '../../scripts/lib/build.ts';
 import { OG_BYTES } from '../../scripts/lib/og.ts';
+import { workErrors } from '../../scripts/lib/rules.ts';
 import { SEED_H, SEED_W } from '../../src/core/types.ts';
 import type { Manifest, WorkFile } from '../../src/core/types.ts';
 
@@ -170,6 +171,52 @@ describe('a build', () => {
     expect(report.removed).toEqual(['two']);
     expect(report.problems.map(({ file }) => file)).toContainEqual(expect.stringContaining('not-ours'));
     expect((await readdir(art)).toSorted()).toEqual(['empty', 'loose.txt', 'not-ours', 'og.jpg', 'one']);
+  });
+});
+
+describe('a work of which only the facts are written down', () => {
+  const FACTS = { title: 'Blue garden', kind: 'abstract', date: '2026' } as const;
+  /** Looking for good letters takes about a second for each painting, and longer on a small computer. */
+  const PATIENCE = 30_000;
+
+  it('gets its colours, letters and pigments from the painting, the same ones for the same painting', async () => {
+    const content = await writeContent('open', { one: FACTS, two: FACTS }, ['one', 'two']);
+    const report = await run(content, 'open-out');
+    expect(errorsOf(report)).toEqual([]);
+    expect(report.chosen).toEqual(['one', 'two']);
+    const [one, two] = (await manifestOf('open-out')).works;
+    expect(one).toMatchObject({ slug: 'one', ...FACTS });
+    const { colours, letters, pigments } = one!;
+    expect(two).toMatchObject({ slug: 'two', colours, letters, pigments });
+    expect(workErrors({ ...FACTS, colours })).toEqual([]);
+    expect(letters.zoom).toBeGreaterThanOrEqual(2);
+    expect(pigments.length).toBeGreaterThan(0);
+    for (const { hex } of pigments) expect(hex).toMatch(/^#[0-9a-f]{6}$/);
+    // Both pages have the same colour now, and that is worth a warning.
+    expect(report.problems.filter(({ text }) => text.startsWith('one and two follow each other'))).toEqual([
+      expect.objectContaining({ level: 'warning', file: expect.stringMatching(/site\.json$/) }),
+    ]);
+  }, PATIENCE);
+
+  it('keeps what is written down and fills in only the rest', async () => {
+    const { colours } = WORK;
+    const pigments = [...WORK.pigments!.slice(1), { name: 'black', hex: '#1e1419' }];
+    const content = await writeContent('half', { garden: { ...FACTS, colours, pigments } }, ['garden']);
+    expect(errorsOf(await run(content, 'half-out'))).toEqual([]);
+    expect((await manifestOf('half-out')).works[0]).toMatchObject({ colours, pigments, letters: { zoom: expect.any(Number) } });
+  }, PATIENCE);
+
+  it('gets no dab in the colour of the page when its ground is flat, and says so', async () => {
+    const report = await run(await writeContent('dabs', { one: WORK }, ['one']), 'dabs-out');
+    expect((await manifestOf('dabs-out')).works[0]!.pigments).toEqual(WORK.pigments!.slice(1));
+    expect(report.problems).toContainEqual({
+      level: 'warning', file: expect.stringMatching(/one\/work\.json$/), text: expect.stringMatching(/^"orange" gets no dab/),
+    });
+  });
+
+  it('is not mentioned when nothing had to be chosen', async () => {
+    const content = await writeContent('all', { one: WORK }, ['one']);
+    expect((await run(content, 'all-out')).chosen).toEqual([]);
   });
 });
 

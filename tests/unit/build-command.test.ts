@@ -24,7 +24,7 @@ const WORK = {
   title: 'Test sheet', kind: 'abstract', date: '2026',
   colours: { page: '#c96a33', name: '#4f8cc4', ink: '#24120a' },
   letters: { zoom: 5, left: [0.3, 0.5], right: [0.7, 0.5] },
-  pigments: ['#c96a33', '#4f8cc4', '#efe9dc'].map((hex) => ({ name: hex, hex })),
+  pigments: ['#4f8cc4', '#24120a', '#efe9dc'].map((hex) => ({ name: hex, hex })),
 };
 const SITE = {
   url: 'https://example.org/', name: 'Z', nameUrdu: 'ز', description: 'Paintings.', listed: false,

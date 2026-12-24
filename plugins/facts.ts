@@ -72,6 +72,10 @@ export const standInSentence = (work: FactSource): LinkedSentence | null => {
   return { before: 'A stand-in from the ', link: `${museum.replace(/^the\s+/i, '')}, ${accession}`, url, after: '.' };
 };
 
+/** For the browser's tab. A museum painting must never pass for one of hers. */
+export const titleOf = (work: FactSource, name: string): string =>
+  work.standIn ? `${work.title}, a stand-in on ${name}’s site` : `${work.title} by ${name}`;
+
 export const altText = (work: FactSource): string =>
   work.detailOf ? `Detail of ${work.detailOf}` : work.title;
 

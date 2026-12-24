@@ -23,6 +23,8 @@ interface Gesture {
   /** Which way the hand went first. */
   readonly axis: 'x' | 'y' | null;
   readonly moved: boolean;
+  /** The hand has the deck. */
+  readonly taken: boolean;
   /** Folios a second, smoothed. */
   readonly speed: number;
   readonly lastTarget: number;
@@ -32,7 +34,7 @@ interface Gesture {
 const click = (state: AppState, spot: Spot, x: number, y: number): AppState => {
   if (state.mode === 'deck') {
     if (spot.on === 'front') return openFront(state);
-    return spot.on === 'behind' ? bringForward(state, spot.slot) : state;
+    return spot.on === 'other' ? bringForward(state, spot.slot) : state;
   }
   if (state.mode === 'about') return spot.on === 'page' ? close(state) : state;
   if (spot.on !== 'front') return state.lifeSize ? showWhole(state) : close(state);
@@ -53,7 +55,7 @@ const cursorFor = (state: AppState, spot: Spot, held: boolean): string => {
     return spot.on === 'front' ? 'zoom-in' : 'default';
   }
   if (state.mode === 'about') return 'default';
-  return spot.on === 'front' ? 'zoom-in' : spot.on === 'behind' ? 'pointer' : 'default';
+  return spot.on === 'front' ? 'zoom-in' : spot.on === 'other' ? 'pointer' : 'default';
 };
 
 export const listenToPointer = (canvas: HTMLCanvasElement, machine: Machine): void => {
@@ -74,8 +76,12 @@ export const listenToPointer = (canvas: HTMLCanvasElement, machine: Machine): vo
     const now = performance.now();
     const state = machine.state();
     const axis = g.axis ?? (Math.abs(e.clientX - g.startX) > Math.abs(e.clientY - g.startY) ? 'x' : 'y');
-    if (!g.moved) machine.send((s) => grab(s, now));
-    const next = { ...g, axis, moved: true };
+    if (!g.taken) {
+      machine.send((s) => grab(s, now));
+      // right after something was closed the deck does not listen yet: the way of the finger begins when it does
+      if (!machine.state().deck.held) return { ...g, axis, moved: true, startX: e.clientX, startY: e.clientY };
+    }
+    const next = { ...g, axis, moved: true, taken: true };
     const target = targetOf(next, state, e.clientX, e.clientY);
     machine.send((s) => pull(s, target, now));
     const seconds = Math.max(0.001, (now - g.lastTime) / 1000);
@@ -89,7 +95,7 @@ export const listenToPointer = (canvas: HTMLCanvasElement, machine: Machine): vo
     touches = [...touches.filter((t) => t.id !== e.pointerId), { id: e.pointerId, x: e.clientX, y: e.clientY }];
     const target = machine.state().deck.target;
     const fresh = {
-      startX: e.clientX, startY: e.clientY, startTarget: target, axis: null, moved: false,
+      startX: e.clientX, startY: e.clientY, startTarget: target, axis: null, moved: false, taken: false,
       speed: 0, lastTarget: target, lastTime: performance.now(),
     };
     if (touches.length === 2 && gesture?.moved) machine.send((s) => letGo(s, 0, performance.now()));

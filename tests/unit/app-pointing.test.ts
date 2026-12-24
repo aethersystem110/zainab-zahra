@@ -10,7 +10,7 @@ describe('what lies under the pointer', () => {
   test('the middle of the front painting is the middle of the front painting', () => {
     for (const window of WINDOWS) {
       const v = new Visitor({ window });
-      const { x, y, w, h } = v.state.frame.folio;
+      const { x, y, w, h } = v.folios.find((f) => f.depth === 0)!.picture;
       const spot = spotAt(v.state, v.folios, x + w / 2, y + h / 2);
       expect(spot.on).toBe('front');
       if (spot.on === 'front') expect([spot.u, spot.v].map((n) => n.toFixed(6))).toEqual(['0.500000', '0.500000']);
@@ -23,9 +23,40 @@ describe('what lies under the pointer', () => {
         const v = new Visitor({ window });
         const [folio, nearer] = [depth, depth - 1].map((slot) => v.folios.find((f) => f.slot === slot)!.paper);
         const spot = spotAt(v.state, v.folios, window[0] / 2, (folio!.y + nearer!.y) / 2);
-        expect(spot).toEqual({ on: 'behind', slot: depth });
+        expect(spot).toEqual({ on: 'other', slot: depth });
         v.does((s) => act.bringForward(s, depth)).settle();
         expect([act.frontSlot(v.state), v.front]).toEqual([depth, depth]);
+      }
+    }
+  });
+
+  test('the folio that was passed lies at the lower edge, and a click brings it back', () => {
+    for (const window of WINDOWS) {
+      const v = new Visitor({ window, work: 4 });
+      const passed = v.folios.find((f) => f.slot === 3)!;
+      const [x, bottom] = [window[0] / 2, window[1] - 2];
+      if (passed.paper.y > bottom) continue;
+      // on its margin, and on its picture where that shows
+      for (const y of [passed.paper.y + 1, bottom]) {
+        expect(spotAt(v.state, v.folios, x, y)).toEqual({ on: 'other', slot: 3 });
+      }
+      v.does((s) => act.bringForward(s, 3)).settle();
+      expect(v.front).toBe(3);
+    }
+  });
+
+  test('a folio that has come up does not cover the strip of the next one', () => {
+    for (const window of WINDOWS) {
+      const v = new Visitor({ window });
+      const strips = [1, 2, 3].map((slot) => {
+        const [folio, nearer] = [slot, slot - 1].map((s) => v.folios.find((f) => f.slot === s)!.paper);
+        return { slot, x: window[0] / 2, top: folio!.y, bottom: nearer!.y };
+      });
+      for (const { slot, x, top, bottom } of strips) {
+        for (const share of [0.9, 0.5, 0.1]) {
+          pointer(v, x, top + (bottom - top) * share).settle();
+          expect([...v.state.lifts.keys()]).toEqual([slot]);
+        }
       }
     }
   });
@@ -60,14 +91,37 @@ describe('a mouse over the deck', () => {
     expect(v.scene.lens.amount).toBe(0);
   });
 
-  test('lifts the folio it points at, and puts it down for another one', () => {
+  const pointsBehind = (v: Visitor, slot: number): Visitor =>
+    v.does((s) => pointAt(s, { on: 'other', slot }, 720, 200, 1, seeded(1)));
+
+  test('lifts the folio it points at, and only that one', () => {
     const v = new Visitor();
     for (const slot of [2, 1, 3]) {
-      v.does((s) => pointAt(s, { on: 'behind', slot }, 720, 200, 1, seeded(1))).settle();
-      expect(v.state.lift).toEqual({ slot, amount: 1 });
+      pointsBehind(v, slot).settle();
+      expect([...v.state.lifts]).toEqual([[slot, 1]]);
     }
     v.does(pointAway).settle();
-    expect(v.state.lift).toBeNull();
+    expect(v.state.lifts.size).toBe(0);
+  });
+
+  test('lifts the next folio at once, while the last one is still going down', () => {
+    const v = new Visitor();
+    pointsBehind(v, 3).settle();
+    const before = v.folios.find((f) => f.slot === 2)!.paper.y;
+    pointsBehind(v, 2).frames(2);
+    expect(v.state.lifts.get(2)).toBeGreaterThan(0.3);
+    expect(v.state.lifts.get(3)).toBeGreaterThan(0.3);
+    expect(v.folios.find((f) => f.slot === 2)!.paper.y).toBeLessThan(before - 5);
+  });
+
+  test('runs through the pile like a wave: the longer ago, the lower', () => {
+    const v = new Visitor();
+    for (const slot of [1, 2, 3, 4]) pointsBehind(v, slot).frames(4);
+    v.does(pointAway).frame();
+    const heights = [1, 2, 3, 4].map((slot) => v.state.lifts.get(slot)!);
+    expect(heights).toEqual([...heights].sort((a, b) => a - b));
+    expect(heights[0]).toBeGreaterThan(0);
+    expect(v.settle()).toBeLessThan(2);
   });
 
   test('leaves strokes on the page that dry away', () => {
@@ -95,7 +149,7 @@ describe('a mouse over the deck', () => {
     for (const visit of [{ mode: 'work' }, { mode: 'about' }, { withIntro: true }] as const) {
       const v = new Visitor(visit);
       for (let i = 0; i < 10; i += 1) pointer(v, 30 + i * 40, 60).frame();
-      expect([v.state.trail.strokes.length, v.state.lens.amount, v.state.lift, ...v.state.tilt]).toEqual([0, 0, null, 0, 0]);
+      expect([v.state.trail.strokes.length, v.state.lens.amount, v.state.lifts.size, ...v.state.tilt]).toEqual([0, 0, 0, 0, 0]);
     }
   });
 

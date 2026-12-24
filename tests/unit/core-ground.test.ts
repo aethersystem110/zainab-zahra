@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { deckAt, deckIsStill, goTo, scrollBy, tickDeck, turn, type Deck } from '../../src/core/deck.ts';
+import { deckAt, deckIsStill, goTo, tickDeck, turn, type Deck } from '../../src/core/deck.ts';
 import { groundAt, groundIsStill, pageOf, tickGround, type Ground } from '../../src/core/ground.ts';
-import { anyStep, between, seeded, wholeBetween } from './core.fixture.ts';
+import { anyStep, between, scrollBy, seeded, wholeBetween } from './core.fixture.ts';
 
 /** Seconds that a whole change of page must take, so that nothing flashes. */
 const SHORTEST = 0.36;
@@ -51,12 +51,25 @@ describe('the page on the ground', () => {
     let ground = groundAt(0);
     const way = [...Array.from({ length: 180 }, (_, i) => i / 180), ...Array.from({ length: 181 }, (_, i) => 1 - i / 180)];
     for (const pos of way) {
-      ground = tickGround(ground, pos, Math.round(pos), 1 / 60);
+      // a slow hand is hardly ahead of the deck
+      ground = tickGround(ground, pos, pos, 1 / 60);
       const shown = ground.from + (ground.to - ground.from) * ground.f;
       expect(shown).toBeCloseTo(pos, 9);
     }
     expect(pageOf(ground)).toBe(0);
   });
+
+  it('sets out towards the page the deck is going to, even while it still swings the other way', () => {
+    expect(tickGround(groundAt(6), 6.2, 4, 1 / 60)).toMatchObject({ from: 6, to: 4 });
+    expect(tickGround(groundAt(6), 5.8, 9, 1 / 60)).toMatchObject({ from: 6, to: 9 });
+    expect(tickGround(groundAt(6), 6.2, 5, 1 / 60)).toMatchObject({ from: 6, to: 5, f: 0 });
+  });
+
+  it('stays where it is while the deck only swings back to its page', () => {
+    expect(tickGround(groundAt(6), 6.2, 6, 1 / 60)).toEqual(groundAt(6));
+    expect(tickGround({ from: 5, to: 6, f: 1 }, 6.1, 6, 1 / 60)).toEqual(groundAt(6));
+  });
+
   it('ends on the front folio when a visitor turns two folios on and one back', () => {
     const hand: Hand = (d, now, i) => (i === 0 ? turn(turn(d, 1, now), 1, now) : i === 9 ? turn(d, -1, now) : d);
     const { deck, ground } = watch(hand, 6).at(-1)!;

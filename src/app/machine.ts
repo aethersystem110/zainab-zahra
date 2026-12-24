@@ -12,6 +12,8 @@ export interface Machine {
   /** Changes the state and makes sure it is drawn. */
   readonly send: (change: (state: AppState) => AppState) => void;
   readonly wake: () => void;
+  /** Draws now instead of with the next frame. */
+  readonly redraw: () => void;
   /** Draws on this stage from now on. Null while there is none: then nothing moves. */
   readonly use: (stage: Stage | null) => void;
   /** How many pictures have been drawn since the start. */
@@ -79,6 +81,10 @@ export const createMachine = (start: AppState, onFrame: OnFrame): Machine => {
       wake();
     },
     wake,
+    redraw: () => {
+      cancelAnimationFrame(request);
+      frame(last || performance.now());
+    },
     use: (next) => {
       stage = next;
       [drawn, last] = [null, 0];

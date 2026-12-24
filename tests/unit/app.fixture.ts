@@ -6,6 +6,7 @@ import { pointAt, pointAway, spotAt } from '../../src/app/pointing.ts';
 import { foliosOf, sceneOf } from '../../src/app/scene.ts';
 import { startState, type AppState, type Mode } from '../../src/app/state.ts';
 import { isStill, tick, type Supply } from '../../src/app/tick.ts';
+import { NOT_WHEELING, wheeled, wheelOn, type WheelStep, type Wheeling } from '../../src/app/wheeling.ts';
 import type { SceneDraw } from '../../src/render/scene.ts';
 
 export type Change = (state: AppState) => AppState;
@@ -77,12 +78,14 @@ export class Visitor {
   before: AppState;
   now = 1000;
   every: number;
+  wheeling: Wheeling = NOT_WHEELING;
   readonly supply: (now: number) => Supply;
 
   constructor(visit: Visit = {}) {
     const { count = 12, window = [1440, 900], calm = false, mode = 'deck', work = 0, every = 16.7 } = visit;
     const works = visit.works ?? worksOf(count);
-    this.state = startState({ works, frame: frameOf(...window), calm, mode, work, pixelsPerMm: 4.25 });
+    const start = startState({ works, frame: frameOf(...window), calm, mode, work, pixelsPerMm: 4.25 });
+    this.state = { ...start, aboutHeight: 560 };
     this.before = this.state;
     this.every = every;
     this.supply = visit.supply ?? (() => ALL_THERE);
@@ -98,6 +101,19 @@ export class Visitor {
   doesNow(change: (state: AppState, now: number) => AppState): this {
     this.state = change(this.state, this.now);
     return this;
+  }
+
+  /** One step of a trackpad over the middle of the window, or whatever else a wheel can say. */
+  scrolls(deltaY: number, more: Partial<WheelStep> = {}): this {
+    const { vw, vh } = this.state.frame;
+    const event = { deltaX: 0, deltaY, deltaMode: 0, ctrlKey: false, clientX: vw / 2, clientY: vh / 2, ...more };
+    this.wheeling = wheelOn(this.wheeling, event, this.state, this.now);
+    return this.doesNow((s, now) => wheeled(s, this.wheeling, event, now));
+  }
+
+  /** One click of a mouse wheel. */
+  clicks(folios: number): this {
+    return this.scrolls(120 * folios, { wheelDeltaY: -120 * folios });
   }
 
   frame(ms = this.every): this {
@@ -169,7 +185,8 @@ const HEXES = ['#a03020', '#1a2b3c', '#f0e0c0'] as const;
 /** Everything a visitor can do. The palette and life size are only on the screen beside an opened painting. */
 export const DEEDS: Readonly<Record<string, Deed>> = {
   step: (v, r) => v.doesNow((s, now) => act.step(s, r() < 0.5 ? 1 : -1, now)),
-  scroll: (v, r) => v.doesNow((s, now) => act.scroll(s, between(r, -400, 400), now)),
+  scroll: (v, r) => v.scrolls(between(r, -400, 400)),
+  push: (v, r) => v.scrolls(between(r, -60, 60)),
   grab: (v) => v.doesNow(act.grab),
   pull: (v, r) => v.doesNow((s, now) => act.pull(s, s.deck.target + between(r, -0.6, 0.6), now)),
   letGo: (v, r) => v.doesNow((s, now) => act.letGo(s, between(r, -20, 20), now)),

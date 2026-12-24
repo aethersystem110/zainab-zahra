@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { altText, contactLinks, factsLine, factsOf, standInSentence } from '../../plugins/facts.ts';
+import { altText, contactLinks, factsLine, factsOf, standInSentence, titleOf } from '../../plugins/facts.ts';
 import { detail, hers, standIn } from './pages.fixture.ts';
 
 describe('factsOf', () => {
@@ -67,6 +67,13 @@ describe('standInSentence', () => {
 
   it('is absent for her own paintings', () => {
     expect(standInSentence(hers)).toBeNull();
+  });
+});
+
+describe('titleOf', () => {
+  it('names her as the painter only of her own works', () => {
+    expect(titleOf(hers, 'Zainab Zahra')).toBe(`${hers.title} by Zainab Zahra`);
+    expect(titleOf(standIn, 'Zainab Zahra')).toBe(`${standIn.title}, a stand-in on Zainab Zahra’s site`);
   });
 });
 

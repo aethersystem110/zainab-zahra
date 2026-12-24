@@ -78,7 +78,7 @@ export const createRenderer = (kit: Kit): Renderer => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, surface.buffer);
     gl.viewport(0, 0, surface.w, surface.h);
     drawPage(kit, scene, surface);
-    drawFolios(kit, scene.folios, scene.frame);
+    drawFolios(kit, scene);
     if (surface.buffer) enlarge(gl, surface, canvas);
   };
 

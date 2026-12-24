@@ -1,3 +1,4 @@
+import { KEPT } from '../../core/colour.ts';
 import { COMMON, DABS } from './common.ts';
 
 export const GRID = [20, 28] as const;
@@ -11,7 +12,7 @@ layout(location = 0) in vec2 a;
 uniform vec2 uRes, uTilt;
 uniform vec4 uQuad;                        // centre and size, in CSS pixels
 uniform float uBend, uTurn, uEye;
-out vec2 vP;
+out vec2 vP, vPx;
 out float vShade;
 void main() {
   vec2 q = (a - .5) * uQuad.zw;
@@ -23,12 +24,15 @@ void main() {
   vec3 p = vec3(q.x * c - z * s, q.y * cos(uTilt.y), z * c + q.x * s - q.y * sin(uTilt.y));
   float k = uEye / (uEye - p.z);
   vec2 px = uQuad.xy + p.xy * k;
+  vPx = px;
   vShade = uBend * by * .4 + uTilt.x * .5 - uTilt.y * .5 - abs(sin(uTurn)) * .3;
   gl_Position = vec4(px.x / uRes.x * 2. - 1., 1. - px.y / uRes.y * 2., 0, 1);
 }`;
 
+const LIKENESS = `(toLab(c) - uOnly.xyz) * vec3(${KEPT.weights.join(', ')})`;
+
 export const CARD_FS = `${COMMON}${DABS}
-in vec2 vP;
+in vec2 vP, vPx;
 in float vShade;
 out vec4 o;
 uniform sampler2D uTex, uFlow, uFull, uWords;
@@ -36,6 +40,8 @@ uniform vec4 uPaper, uPicture;             // left, top, right, bottom, relative
 uniform vec3 uPage, uName, uInk;
 uniform float uPaperAlpha, uAlpha, uAspect, uLine, uDetail, uFullShare, uBack, uLoose;
 uniform vec4 uOnly;                        // OKLab of the one colour to keep, amount
+uniform vec4 uAir;                         // the colour a racing folio takes, amount
+uniform vec2 uCut;                         // upper edge of the folio in front: its height at x = 0, its slope
 float outside(vec2 p, vec4 r) { vec2 d = max(r.xy - p, p - r.zw); return max(d.x, d.y); }
 // Catmull-Rom: keeps the scan crisp when one of its pixels covers several of the screen's
 vec3 enlarged(vec2 uv) {
@@ -85,13 +91,15 @@ void main() {
   float w = max(fwidth(vP.x) + fwidth(vP.y), .0001) * .5;
   float dp = outside(vP, uPicture), sheet = clamp(.5 - outside(vP, uPaper) / w, 0., 1.) * uPaperAlpha;
   float frame = clamp(.5 - (dp - 7. * uLine) / w, 0., 1.);
-  float cover = max(sheet, frame);
+  // one pixel below that edge, so that no page shines through between the two
+  float above = clamp(1.5 + (uCut.x + uCut.y * vPx.x - vPx.y) / max(fwidth(vPx.y), .0001), 0., 1.);
+  float cover = max(sheet, frame) * above;
   if (cover <= 0.) discard;
   vec3 col = uPage;
   vec2 at = (vP - uPicture.xy) / (uPicture.zw - uPicture.xy), dx = dFdx(at), dy = dFdy(at);
   if (dp <= w && uBack < .5) {
     vec3 c = paint(clamp(at, 0., 1.), dx, dy);
-    if (uOnly.w > 0.) c = mix(c, uPage, uOnly.w * smoothstep(.075, .13, length((toLab(c) - uOnly.xyz) * vec3(.7, 1.3, 1.3))));
+    if (uOnly.w > 0.) c = mix(c, uPage, uOnly.w * smoothstep(${KEPT.from}, ${KEPT.to}, length(${LIKENESS})));
     col = mix(col, c, clamp(.5 - dp / w, 0., 1.));
   }
   float band = clamp(.5 + (1.1 * uLine - abs(dp - 3.2 * uLine)) / w, 0., 1.);
@@ -104,7 +112,8 @@ void main() {
   col = mix(col, uInk, max(outer, inner) * .75);
   // the margin of the folio in front is the page itself, so it only takes light while it moves
   float margin = smoothstep(-w, w, dp - 7. * uLine);
-  col *= 1. + clamp(vShade, -.3, .3) * mix(1., uLoose, margin);
+  col *= 1. + clamp(vShade, -.3, .3) * mix(1., uLoose, margin) * (1. - uAir.w);
+  col = mix(col, uAir.rgb, uAir.w);
   float alpha = uAlpha * cover;
   o = vec4(col * alpha, alpha);
 }`;

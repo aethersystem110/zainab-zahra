@@ -145,6 +145,20 @@ describe('colours from the painting', () => {
     v.does((s) => act.isolate(s, null)).settle();
     expect(looks(v)).toEqual(own);
   });
+  test('the painting comes back when its colour becomes the page, although the mouse still rests on the dab', () => {
+    const v = opened();
+    v.does((s) => act.isolate(s, '#a03020')).settle();
+    v.does((s) => act.paintPage(s, '#a03020')).settle();
+    expect(v.scene.folios.find((f) => f.pose.depth === 0)!.only).toBeNull();
+    expect(v.scene.from.page.map((c) => Math.round(c * 255))).toEqual([0xa0, 0x30, 0x20]);
+  });
+  test('the colour of the page is not looked for in the painting: nothing else would be left to see', () => {
+    const v = opened().does((s) => act.paintPage(s, '#a03020'));
+    v.does((s) => act.isolate(s, '#a03020')).settle();
+    expect(v.scene.folios.find((f) => f.pose.depth === 0)!.only).toBeNull();
+    v.does((s) => act.isolate(s, '#209030')).settle();
+    expect(v.scene.folios.find((f) => f.pose.depth === 0)!.only?.amount).toBe(1);
+  });
   test('a painted page does not pass to a work that is put in front by its address', () => {
     const v = new Visitor();
     v.does((s) => act.pickFilter(s, 'miniature')).settle();

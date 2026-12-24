@@ -1,3 +1,4 @@
+import { isLive } from '../app/live.ts';
 import type { Work } from '../core/types.ts';
 import { toggle } from './dom.ts';
 
@@ -27,7 +28,8 @@ export const createList = (root: ParentNode, works: readonly Work[], onReach: (w
   }
 
   const show = (work: number): void => {
-    if (work === front) return;
+    // behind the plain page the deck goes on, but there the links are left alone
+    if (work === front || !isLive()) return;
     const [before, now] = [linkOf(front), linkOf(work)];
     if (before) before.tabIndex = -1;
     if (now) now.tabIndex = 0;

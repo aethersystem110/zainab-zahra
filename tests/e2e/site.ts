@@ -4,6 +4,8 @@ interface DeckHandle {
   readonly state: () => {
     readonly mode: string;
     readonly intro: { readonly brush: number };
+    readonly open: { readonly x: number };
+    readonly deck: { readonly pos: { readonly x: number } };
     readonly works: readonly { readonly slug: string; readonly title: string; readonly colours: { readonly page: string } }[];
   };
   readonly frames: () => number;

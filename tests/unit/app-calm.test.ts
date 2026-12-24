@@ -54,22 +54,26 @@ describe('a visitor who asked for less motion', () => {
 
   test('turns the deck with a slow trackpad', () => {
     const v = calmVisitor();
-    for (let i = 0; i < 60; i += 1) v.doesNow((s, now) => act.scroll(s, 11, now)).frame();
+    for (let i = 0; i < 60; i += 1) v.scrolls(11).frame();
     v.settle();
     expect(v.front).toBeGreaterThan(2);
   });
 
   test('gets as far with a fast trackpad as everybody else', () => {
     const swipe = (v: Visitor): number => {
-      for (let i = 0; i < 20; i += 1) v.doesNow((s, now) => act.scroll(s, 30, now)).frame();
+      for (let i = 0; i < 20; i += 1) v.scrolls(30).frame();
       v.settle();
       return act.frontSlot(v.state);
     };
     expect(Math.abs(swipe(calmVisitor()) - swipe(new Visitor({ work: 2 })))).toBeLessThanOrEqual(1);
   });
 
-  test('gets one colour of the painting at once', () => {
-    changesAtOnce(calmVisitor('work'), (s) => act.isolate(s, '#a03020'));
+  test('gets one colour of the painting at once when the pointer rests on its dab', () => {
+    const v = calmVisitor('work');
+    v.does((s) => act.isolate(s, '#a03020'));
+    const amounts = Array.from({ length: 12 }, () => v.frame().state.only.amount);
+    expect([...new Set(amounts)]).toEqual([0, 1]);
+    expect(v.still).toBe(true);
   });
 
   test('sees no painting spring back', () => {

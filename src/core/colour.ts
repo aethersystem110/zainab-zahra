@@ -40,6 +40,12 @@ export const difference = (a: Rgb, b: Rgb): number => {
   return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
 };
 
+/**
+ * While one colour of a painting is kept, colours up to the first distance from it stay, and those from the second
+ * on have become the page. Hue counts for more than light and shadow. The build and the shader both use this.
+ */
+export const KEPT = { from: 0.075, to: 0.13, weights: [0.7, 1.3, 1.3] } as const;
+
 type Inks = readonly [dark: Rgb, light: Rgb];
 const SOFT: Inks = [[0.09, 0.08, 0.1], [0.98, 0.95, 0.9]];
 const HARD: Inks = [[0, 0, 0], [1, 1, 1]];

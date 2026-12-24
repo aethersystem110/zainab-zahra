@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { deckAt, depthOf, drag, goTo, hold, release, restOf, scrollBy, tickDeck, turn, type Deck } from '../../src/core/deck.ts';
-import { anyStep, between, seeded, wholeBetween } from './core.fixture.ts';
+import { deckAt, depthOf, drag, goTo, hold, release, restOf, tickDeck, turn, type Deck } from '../../src/core/deck.ts';
+import { anyStep, between, scrollBy, seeded, wholeBetween } from './core.fixture.ts';
 
 /** What one hand can do between two frames. */
 const input = (d: Deck, now: number, random: () => number): Deck => {

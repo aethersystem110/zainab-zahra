@@ -17,10 +17,10 @@ struct Page {
   vec3 page, name, ink;
   vec4 word[2];                            // left, top, width, height of the word's cell
   vec2 cell[2];
-  vec4 spot[2];                            // centre u v inside the half, half (0 or 1), unused
+  vec4 spot[2];                            // centre u v inside the half, half (0 or 1), half the written word in px
   vec4 span;                               // half width, half height, enlarged painting width in px, letters ready
   vec4 lens;                               // u, v, aspect, amount
-  float alpha;
+  float line;                              // unit of the outline in px
 };
 uniform Page uPage[2];
 uniform sampler2D uLetters0, uLetters1, uLens0;
@@ -41,28 +41,27 @@ vec3 filling(int i, int side, vec2 px) {
   uv = clamp(1. - abs(1. - mod(uv, 2.)), .004, .996);
   vec3 c = mix(p.name, letters(i, vec2(uv.x, (uv.y + p.spot[side].z) * .5), p.span.x * p.span.z), p.span.w);
   if (i == 0 && p.lens.w > 0.) {
-    vec2 at = p.lens.xy + off * vec2(1., 1. / p.lens.z);
+    // the spot under the pointer lies between the words, so the second goes on where the first one ends
+    vec2 at = p.lens.xy + (off + vec2(p.spot[side].w / p.span.z, 0.)) * vec2(1., 1. / p.lens.z);
     float lod = max(0., log2(float(textureSize(uLens0, 0).x) / (p.span.z * uDpr)) - .4);
     c = mix(c, textureLod(uLens0, 1. - abs(1. - mod(at, 2.)), lod).rgb, p.lens.w);
   }
-  // where the painting is too close to the page colour the letter would vanish: lean on the name colour
-  float apart = length((toLab(c) - toLab(p.page)) * vec3(1.1, 1.7, 1.7));
-  return mix(mix(c, p.name, .72), c, smoothstep(.07, .17, apart));
+  return c;
 }
 vec3 scene(int i, vec2 px) {
   Page p = uPage[i];
-  if (p.alpha <= 0.) return p.page;
   float a = edgeOf(px, p.word[0], p.cell[0]), b = edgeOf(px, p.word[1], p.cell[1]);
   int side = a > b ? 0 : 1;
   float s = max(a, b);
   if (s < -3. * uUnit) return p.page;
-  s += (noise(px / (9. * uUnit)) - .5) * 1.1 * uUnit;
+  s += (noise(px / (9. * uUnit)) - .5) * 1.1 * p.line;
   float soft = .35 + .35 / uDpr;
   vec3 fill = filling(i, side, px);
   if (i == 1 && uIntro > 0.) fill = mix(texture(uField, v).rgb, fill, smoothstep(.78, 1., uF));
   vec3 c = mix(p.page, fill, smoothstep(-soft, soft, s));
-  float line = smoothstep(1.7, .6, abs(s - .2) / (.75 * uUnit));
-  return mix(p.page, mix(c, p.ink, line * .85), p.alpha);
+  // where the painting has the colour of the page, only this keeps the letter together
+  float line = smoothstep(1.7, .6, abs(s - .2) / (1.05 * p.line));
+  return mix(c, p.ink, line * .85);
 }
 void main() {
   vec2 px = vec2(v.x, 1. - v.y) * uRes;

@@ -4,8 +4,11 @@ import { join } from 'node:path';
 import type { Manifest, Work } from '../../src/core/types.ts';
 import { keyOf, makerVersion, readCache } from './cache.ts';
 import type { Cache, CacheEntry } from './cache.ts';
+import { isOpen } from './choose.ts';
 import { readContent } from './content.ts';
 import type { FoundWork } from './content.ts';
+import { leftOut } from './dabs.ts';
+import { alikePages } from './neighbours.ts';
 import { hasPictures, makeStage, moveIn, placesIn, removeGone, replaceFile } from './output.ts';
 import type { Places } from './output.ts';
 import { FILES, makeWork } from './pictures.ts';
@@ -34,6 +37,8 @@ export interface BuildReport {
   readonly made: readonly string[];
   readonly kept: readonly string[];
   readonly removed: readonly string[];
+  /** Those whose colours, letters or pigments were chosen here, because work.json does not name them. */
+  readonly chosen: readonly string[];
 }
 
 interface Plan {
@@ -48,7 +53,8 @@ interface Batch {
   readonly problems: readonly Problem[];
 }
 
-const stopped = (problems: readonly Problem[]): BuildReport => ({ ok: false, problems, made: [], kept: [], removed: [] });
+const stopped = (problems: readonly Problem[]): BuildReport =>
+  ({ ok: false, problems, made: [], kept: [], removed: [], chosen: [] });
 
 const asJson = (value: unknown): Buffer => Buffer.from(`${JSON.stringify(value, null, 2)}\n`);
 
@@ -74,13 +80,16 @@ async function makeAll(sources: readonly FoundWork[], assets: string, stage: str
   return { made: batches.flatMap(({ made }) => made), problems: batches.flatMap(({ problems }) => problems) };
 }
 
-async function publish(plans: readonly Plan[], made: readonly Work[], places: Places, stage: string): Promise<void> {
-  for (const { slug } of made) await moveIn(stage, places.art, slug);
-  const entries = plans.map(({ source, key, known }): CacheEntry => {
+/** What is known about every work now, in deck order. */
+const entriesFrom = (plans: readonly Plan[], made: readonly Work[]): readonly CacheEntry[] =>
+  plans.map(({ source, key, known }): CacheEntry => {
     const work = known ?? made.find(({ slug }) => slug === source.slug);
     if (!work) throw new Error(`There is no manifest entry for "${source.slug}".`);
     return { key, work };
   });
+
+async function publish(entries: readonly CacheEntry[], made: readonly Work[], places: Places, stage: string): Promise<void> {
+  for (const { slug } of made) await moveIn(stage, places.art, slug);
   const manifest: Manifest = { works: entries.map(({ work }) => work) };
   const first = manifest.works[0];
   if (first) await replaceFile(stage, join(places.art, FILES.og), await readFile(join(places.art, first.slug, FILES.og)));
@@ -102,14 +111,19 @@ export async function buildArt({ content, out, assets, force = false }: BuildOpt
   try {
     const { made, problems } = await makeAll(plans.filter(({ known }) => !known).map(({ source }) => source), assets, stage);
     if (problems.length > 0) return stopped([...found.problems, ...problems]);
-    await publish(plans, made, places, stage);
+    const entries = entriesFrom(plans, made);
+    await publish(entries, made, places, stage);
     const gone = await removeGone(places.art, plans.map(({ source }) => source.slug));
+    const alike = about('warning', join(content, 'site.json'), ...alikePages(entries.map(({ work }) => work)));
+    const noDab = entries.flatMap(({ work: { slug, pigments } }, i) =>
+      about('warning', join(content, 'works', slug, 'work.json'), ...leftOut(found.works[i]?.work.pigments, pigments)));
     return {
       ok: true,
-      problems: [...found.problems, ...last.problems, ...gone.problems],
+      problems: [...found.problems, ...alike, ...noDab, ...last.problems, ...gone.problems],
       made: made.map(({ slug }) => slug),
       kept: plans.filter(({ known }) => known).map(({ source }) => source.slug),
       removed: gone.removed,
+      chosen: found.works.filter(({ work }) => isOpen(work)).map(({ slug }) => slug),
     };
   } finally {
     await rm(stage, { recursive: true, force: true });

@@ -1,5 +1,5 @@
 import type { Work } from '../src/core/types.ts';
-import { altText, factsLine, standInSentence } from './facts.ts';
+import { altText, factsLine, standInSentence, titleOf } from './facts.ts';
 import { el, escapeHtml } from './html.ts';
 import type { Page, PageData } from './page-list.ts';
 import { absolute, local } from './picture.ts';
@@ -15,18 +15,16 @@ interface Words {
   readonly description: string;
 }
 
-/** A museum painting must never pass for one of hers, not even in a tab or a link preview. */
+/** A museum painting must never pass for one of hers, not even in a link preview. */
 const workWords = (work: Work, name: string): Words => {
+  const title = titleOf(work, name);
   const origin = standInSentence(work);
-  if (!origin) {
-    const title = `${work.title} by ${name}`;
-    return { title, shared: title, description: `${KINDS[work.kind]} by ${name}. ${factsLine(work)}` };
-  }
+  if (!origin) return { title, shared: title, description: `${KINDS[work.kind]} by ${name}. ${factsLine(work)}` };
   const source = origin.before + origin.link + origin.after;
   return {
-    title: `${work.title}, a stand-in on ${name}'s site`,
+    title,
     shared: work.title,
-    description: `A museum painting that stands in on ${name}'s site. It is not her work. ${factsLine(work)} ${source}`,
+    description: `A museum painting that stands in on ${name}’s site. It is not her work. ${factsLine(work)} ${source}`,
   };
 };
 

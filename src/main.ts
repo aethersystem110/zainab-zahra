@@ -7,7 +7,7 @@ import { setLive } from './app/live.ts';
 import type { Machine } from './app/machine.ts';
 import { startApp } from './app/start.ts';
 import type { Manifest, Site } from './core/types.ts';
-import type { WordSheet } from './core/layout.ts';
+import type { WordSheet } from './core/name.ts';
 
 /** In less than this, for instance when someone enlarges the page four times, the plain page reads better. See index.html. */
 const room = matchMedia('(min-width: 300px) and (min-height: 270px)');

@@ -1,3 +1,4 @@
+import { titleOf } from '../plugins/facts.ts';
 import { close, frontWork, goToWork, openFront, showAbout, workInFront } from './app/actions.ts';
 import type { Machine } from './app/machine.ts';
 import type { AppState } from './app/state.ts';
@@ -7,11 +8,10 @@ import type { Site } from './core/types.ts';
 const routeOf = (state: AppState): Route =>
   state.mode === 'work' ? { view: 'work', slug: workInFront(state).slug } : { view: state.mode };
 
-const titleOf = (state: AppState, site: Site): string => {
+const tabTitle = (state: AppState, site: Site): string => {
   if (state.mode === 'about') return `About ${site.name}`;
   if (state.mode === 'deck') return `${site.name} ${site.nameUrdu}`;
-  const work = workInFront(state);
-  return work.standIn ? `${work.title}, a stand-in on ${site.name}'s site` : `${work.title} by ${site.name}`;
+  return titleOf(workInFront(state), site.name);
 };
 
 const apply = (state: AppState, route: Route): AppState => {
@@ -35,7 +35,7 @@ export const createRouter = (machine: Machine, site: Site, base: string): Router
     const route = parseRoute(location.pathname, base) ?? { view: 'deck' as const };
     path = pathOf(route, base);
     machine.send((state) => apply(state, route));
-    document.title = titleOf(machine.state(), site);
+    document.title = tabTitle(machine.state(), site);
   });
 
   const follow = (state: AppState): void => {
@@ -43,12 +43,12 @@ export const createRouter = (machine: Machine, site: Site, base: string): Router
     if (next === path) return;
     const opened = history.state as { readonly fromDeck?: boolean } | null;
     path = next;
-    document.title = titleOf(state, site);
-    if (state.mode === 'deck' && opened?.fromDeck) return history.back();
-    const turning = state.mode === 'work' && location.pathname.includes('/work/');
-    if (turning) history.replaceState(opened, '', next);
-    else if (state.mode === 'deck') history.replaceState(null, '', next);
-    else history.pushState({ fromDeck: location.pathname === base || opened?.fromDeck }, '', next);
+    document.title = tabTitle(state, site);
+    if (state.mode === 'deck') return opened?.fromDeck ? history.back() : history.replaceState(null, '', next);
+    // whatever is opened one after the other takes one step in the history, so that Back always leads to the deck
+    const onDeck = parseRoute(location.pathname, base)?.view === 'deck';
+    if (onDeck) history.pushState({ fromDeck: true }, '', next);
+    else history.replaceState(opened, '', next);
   };
   return { follow };
 };

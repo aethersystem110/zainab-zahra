@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import * as act from '../../src/app/actions.ts';
+import { filtersFor } from '../../src/app/state.ts';
 import { FILTERS, seeded, pick, Visitor, worksOf } from './app.fixture.ts';
 
 const kindInFront = (v: Visitor): string => act.workInFront(v.state).kind;
@@ -102,5 +103,18 @@ describe('going to a work by its address', () => {
   test('of the work that is already in front changes nothing', () => {
     const v = new Visitor({ work: 5 });
     expect(act.goToWork(v.state, 5)).toBe(v.state);
+  });
+});
+
+describe('the choices in the menu', () => {
+  test('are all paintings and each kind, when there are both kinds', () => {
+    expect(filtersFor(worksOf(5))).toEqual(['all', 'miniature', 'abstract']);
+  });
+
+  test('are none when every painting is of one kind, because each would show the same', () => {
+    for (const kind of ['miniature', 'abstract'] as const) {
+      expect(filtersFor(worksOf(1, () => kind))).toEqual([]);
+      expect(filtersFor(worksOf(6, () => kind))).toEqual([]);
+    }
   });
 });

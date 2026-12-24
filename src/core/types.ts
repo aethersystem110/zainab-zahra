@@ -30,6 +30,13 @@ export interface StandIn {
   readonly licence: 'CC0';
 }
 
+/** Which spots fill her name, as fractions of painting.jpg, and how much they are enlarged. */
+export interface LetterSpots {
+  readonly zoom: number;
+  readonly left: Point;
+  readonly right: Point;
+}
+
 /** content/works/<slug>/work.json, as a person writes it. */
 export interface WorkFile {
   readonly title: string;
@@ -47,10 +54,10 @@ export interface WorkFile {
   readonly standIn?: StandIn;
   /** Part of painting.jpg to show. Default: all of it. */
   readonly crop?: Box;
-  readonly colours: Colours;
-  /** Which spots fill her name, as fractions of painting.jpg, and how much they are enlarged. */
-  readonly letters: { readonly zoom: number; readonly left: Point; readonly right: Point };
-  readonly pigments: readonly Pigment[];
+  /** The build chooses these three from the painting when they are missing. */
+  readonly colours?: Colours;
+  readonly letters?: LetterSpots;
+  readonly pigments?: readonly Pigment[];
 }
 
 /** One word's window into letters.webp. */
@@ -75,8 +82,10 @@ export interface WorkFiles {
 }
 
 /** src/generated/manifest.json: what the build hands to the browser. */
-export interface Work extends Omit<WorkFile, 'crop' | 'letters'> {
+export interface Work extends Omit<WorkFile, 'crop' | 'colours' | 'letters' | 'pigments'> {
   readonly slug: string;
+  readonly colours: Colours;
+  readonly pigments: readonly Pigment[];
   /** Height divided by width of the shown picture. */
   readonly aspect: number;
   readonly files: WorkFiles;

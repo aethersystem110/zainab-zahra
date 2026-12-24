@@ -34,8 +34,9 @@ const judge = (pace: Pace): Pace => {
 };
 
 export const tickPace = (pace: Pace, ms: number): Pace => {
-  // a pause this long is a tab in the background or a picture being unpacked, not a slow machine
-  if (ms > 120) return pace;
+  // a pause this long is a tab in the background or a picture being unpacked, not a slow machine,
+  // and no time at all is the same moment drawn again
+  if (ms > 120 || ms <= 0) return pace;
   const now = { ...pace, seen: pace.seen + 1, slow: pace.slow + (ms > SLOW_MS ? 1 : 0), sum: pace.sum + ms };
   return now.seen < WINDOW ? now : judge(now);
 };

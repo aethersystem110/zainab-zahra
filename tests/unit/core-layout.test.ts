@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  aboutCoversName, backOfFolio, crowdsText, DEPTH, fadeAt, FOLIO, folioAt, frameOf, openedPicture, pictureOn, type Frame,
+  aboutAt, crowdsText, DEPTH, fadeAt, FOLIO, folioAt, frameOf, headroomOf, openedPainting, openedPicture, paintingAt, pictureOn,
+  stackOf, type AboutPlace, type Frame,
 } from '../../src/core/layout.ts';
-import {
-  allFinite, ASPECTS, failing, FRAMES, liesIn, overlap, STACKED, SCRIPTS, WIDE, windowOf, writtenWords,
-} from './core.fixture.ts';
+import { allFinite, ASPECTS, failing, FRAMES, liesIn, overlap, STACKED, TEXTS, WIDE, windowOf } from './core.fixture.ts';
 
 /** On a narrow window the text stands in the last pixels at the bottom. */
 const FOOT = 128;
@@ -48,6 +47,14 @@ describe('the folios behind', () => {
         expect(folio.y + folio.h).toBeLessThan(before.y + before.h);
       });
       expect(folios.at(-1)!.y).toBeGreaterThan(0);
+    }
+  });
+
+  it('have room to come up, but not out of the window or into the word above them', () => {
+    for (const f of FRAMES) {
+      const roof = f.stacked ? stackOf(f.vw, f.vh).word.y + stackOf(f.vw, f.vh).word.h : 0;
+      for (const depth of depths) expect(folioAt(depth, f).y - headroomOf(depth, f)).toBeGreaterThanOrEqual(Math.min(roof, folioAt(depth, f).y));
+      expect(headroomOf(1, f)).toBeGreaterThan(8);
     }
   });
 
@@ -105,33 +112,50 @@ describe('an opened picture', () => {
     expect(failing(square, (f) => everyAspect((a) => openedPicture(a, f).w >= 80))).toEqual([]);
   });
 
+  it('has grown together with its ruled lines', () => {
+    for (const f of usable) {
+      for (const aspect of ASPECTS) {
+        const [small, picture, large] = [paintingAt(f, aspect), openedPicture(aspect, f), openedPainting(aspect, f)];
+        expect(liesIn(picture, large)).toBe(true);
+        expect((large.w - picture.w) / picture.w).toBeCloseTo(small.w / pictureOn(f.folio, aspect, f.head).w - 1, 9);
+      }
+    }
+  });
+
   it('crowds the text once it fills the window', () => {
     for (const f of FRAMES) expect(crowdsText(windowOf(f), f)).toBe(true);
   });
 });
 
-describe('the back of the folio', () => {
-  const readable = (f: Frame): boolean => {
-    const back = backOfFolio(f);
-    return liesIn(back, windowOf(f)) && back.w >= 240 && back.h >= 280;
-  };
-  const small = (f: Frame): boolean => !f.stacked && f.vw < 640;
+describe('the text about her', () => {
+  const always = (holds: (place: AboutPlace, text: number, f: Frame) => boolean, frames = FRAMES): readonly string[] =>
+    failing(frames, (f) => TEXTS.every((text) => holds(aboutAt(f, text), text, f)));
 
-  it('lies inside the window and is large enough to read', () => {
-    expect(failing(FRAMES.filter((f) => !small(f)), readable)).toEqual([]);
-  });
-  it('lies inside a small window that is not a phone', () => {
-    expect(failing(FRAMES.filter(small), readable)).toEqual([]);
+  it('lies whole inside the window, in lines that are long enough to read', () => {
+    expect(always(({ back }, _, f) => liesIn(back, windowOf(f)) && back.w >= 240 && back.w <= 620)).toEqual([]);
   });
 
-  it('leaves the first word of her name free on a phone', () => {
-    for (const script of SCRIPTS) {
-      expect(failing(STACKED, (f) => !overlap(writtenWords(script, f)[0]!, backOfFolio(f)))).toEqual([]);
-    }
+  it('has a page exactly as high as itself, or as high as the window allows', () => {
+    expect(always(({ back }, text, f) => back.h === text || (back.h < text && back.h >= Math.min(280, f.vh * 0.6)))).toEqual([]);
   });
-  it('never cuts into her name on a wide window, unless the name leaves', () => {
-    for (const script of SCRIPTS) {
-      expect(failing(WIDE, (f) => aboutCoversName(f) || writtenWords(script, f).every((w) => !overlap(w, backOfFolio(f))))).toEqual([]);
-    }
+
+  it('leaves the menu at the lower edge free', () => {
+    expect(always(({ back }, _, f) => {
+      const menu = f.stacked ? { x: 0, y: f.vh - 48, w: f.vw, h: 48 } : { x: f.vw - 292, y: f.vh - 46, w: 292, h: 46 };
+      return !overlap(back, menu);
+    })).toEqual([]);
+  });
+
+  it('leaves her large name in its place in the windows most people have', () => {
+    // with the height the text has there today
+    const usual = [
+      [1280, 720, 600], [1366, 768, 600], [1440, 900, 600], [1920, 1080, 660],
+      [390, 844, 520], [412, 915, 500], [768, 1024, 460], [1024, 1366, 500],
+    ] as const;
+    for (const [vw, vh, text] of usual) expect(aboutAt(frameOf(vw, vh), text).crowded, `${vw} x ${vh}`).toBe(false);
+  });
+
+  it('keeps its page inside what her name stands around', () => {
+    expect(always(({ back, front }) => liesIn(back, front))).toEqual([]);
   });
 });

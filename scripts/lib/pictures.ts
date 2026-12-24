@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Point, Work, WorkFile } from '../../src/core/types.ts';
 import { SEED_H, SEED_W } from '../../src/core/types.ts';
+import { choose } from './choose.ts';
 import { scriptAt } from './og-layout.ts';
 import { writeOg } from './og.ts';
 import { cut, cutPixels, decode, encode } from './pixels.ts';
@@ -62,9 +63,10 @@ async function seedOf(picture: Pixels, shown: Rect): Promise<string> {
 
 /** Makes the four pictures of a work in `folder` and returns its entry for the manifest. */
 export async function makeWork(source: WorkSource, sheet: WordSheet, folder: string): Promise<Work> {
-  const { crop, letters, ...facts } = source.work;
+  const { crop, colours: _colours, letters: _letters, pigments: _pigments, ...facts } = source.work;
   const picture = await decode(source.painting);
   const shown = shownRect(picture, crop);
+  const { colours, letters, pigments } = await choose(picture, shown, source.work, sheet);
   const aspect = tidy(shown.height / shown.width);
   const around = (spot: Point): Rect => letterRect(picture, shown.width, spot, letters.zoom);
   const rects = [around(letters.left), around(letters.right)] as const;
@@ -77,7 +79,7 @@ export async function makeWork(source: WorkSource, sheet: WordSheet, folder: str
     writeFull(picture, shown, join(folder, FILES.full)),
     seedOf(picture, shown),
     writeLetters(picture, rects, join(folder, FILES.letters)),
-    writeOg({ ...og, colours: facts.colours, script: scriptAt(source.position) }, sheet, join(folder, FILES.og)),
+    writeOg({ ...og, colours, script: scriptAt(source.position) }, sheet, join(folder, FILES.og)),
   ] as const;
   // When one part fails the others finish first, so that nothing is written after the clean-up.
   await Promise.allSettled(parts);
@@ -86,6 +88,8 @@ export async function makeWork(source: WorkSource, sheet: WordSheet, folder: str
   return {
     slug: source.slug,
     ...facts,
+    colours,
+    pigments,
     aspect,
     files: { card: at(FILES.card), letters: at(FILES.letters), full: at(FILES.full), og: at(FILES.og) },
     cardPixels,

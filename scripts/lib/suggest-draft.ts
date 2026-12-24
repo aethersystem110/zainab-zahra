@@ -1,9 +1,9 @@
 /** Reads what is already decided in a work.json that may be unfinished, and prints what is suggested for it. */
-import type { Box, Colours, Pigment, Point, WorkFile } from '../../src/core/types.ts';
+import type { Box, Colours, LetterSpots, Pigment, WorkFile } from '../../src/core/types.ts';
 import { colour, listOf, numberFrom, record, text } from './checks.ts';
 
 /** The parts of a work.json that have to do with colours and letters. Each may still be missing. */
-export type Draft = Partial<Pick<WorkFile, 'crop' | 'colours' | 'letters' | 'pigments'>>;
+export type Draft = Pick<WorkFile, 'crop' | 'colours' | 'letters' | 'pigments'>;
 
 const FIELDS = ['crop', 'colours', 'letters', 'pigments'] as const;
 const SHARE = numberFrom(0, 1);
@@ -12,7 +12,7 @@ const spot = listOf(SHARE, 2, 2);
 const draftShape = record<Required<Draft>>({
   crop: listOf(SHARE, 4, 4),
   colours: record<Colours>({ page: colour, name: colour, ink: colour }),
-  letters: record<WorkFile['letters']>({ zoom: numberFrom(2, 14), left: spot, right: spot }),
+  letters: record<LetterSpots>({ zoom: numberFrom(2, 14), left: spot, right: spot }),
   pigments: listOf(record<Pigment>({ name: text, hex: colour }), 1, 6),
 });
 
@@ -42,10 +42,6 @@ export function toAddByHand(pigments: readonly Pigment[]): string {
   if (missing <= 0) return '';
   return `"pigments" needs at least ${LEAST_PIGMENTS} colours and has only ${pigments.length}. Add ${missing} by hand.`;
 }
-
-const round = (value: number): number => Math.round(value * 1000) / 1000;
-
-export const tidyPoint = ([x, y]: Point): Point => [round(x), round(y)];
 
 /** Lines to paste into work.json, one field a line. */
 export function asLines(fields: Draft): string {

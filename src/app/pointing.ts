@@ -1,4 +1,4 @@
-import { folioUnder, type FolioDraw } from '../core/compose.ts';
+import { folioUnder, lowered, type FolioDraw } from '../core/compose.ts';
 import { restOf } from '../core/deck.ts';
 import { lift as liftPen, strokeTo } from '../render/trail.ts';
 import type { AppState } from './state.ts';
@@ -8,15 +8,16 @@ export type Spot =
   | { readonly on: 'page' }
   | { readonly on: 'front'; readonly u: number; readonly v: number }
   | { readonly on: 'margin' }
-  | { readonly on: 'behind'; readonly slot: number };
+  /** A folio behind the front one, or the one that has gone down to the lower edge. */
+  | { readonly on: 'other'; readonly slot: number };
 
 const TILT = { x: 0.15, y: 0.11 } as const;
 
 export const spotAt = (state: AppState, folios: readonly FolioDraw[], x: number, y: number): Spot => {
-  const hit = folioUnder(folios, x, y);
+  const hit = folioUnder(lowered(folios, state), x, y);
   if (!hit) return { on: 'page' };
   const { folio, onPicture } = hit;
-  if (folio.slot > restOf(state.deck)) return { on: 'behind', slot: folio.slot };
+  if (folio.slot !== restOf(state.deck)) return { on: 'other', slot: folio.slot };
   if (!onPicture) return { on: 'margin' };
   const r = folio.picture;
   return { on: 'front', u: (x - r.x) / r.w, v: (y - r.y) / r.h };
@@ -38,7 +39,7 @@ export const pointAt = (
     tiltTarget: state.calm ? [0, 0] : tiltTarget,
     lensOn: front,
     lens: front ? { ...state.lens, u: spot.u, v: spot.v } : state.lens,
-    liftSlot: spot.on === 'behind' ? spot.slot : null,
+    liftSlot: spot.on === 'other' ? spot.slot : null,
     trail: draws ? strokeTo(state.trail, x, y, seconds, random) : liftPen(state.trail),
   };
 };

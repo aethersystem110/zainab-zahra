@@ -14,9 +14,8 @@
   },
   "crop": [0.3755, 0.0054, 0.64, 0.4707],
   "colours": { "page": "#cf3f1f", "name": "#e6b83c", "ink": "#fffaf0" },
-  "letters": { "zoom": 4.5, "left": [0.465, 0.229], "right": [0.5, 0.108] },
+  "letters": { "zoom": 9.5, "left": [0.459, 0.231], "right": [0.4968, 0.1135] },
   "pigments": [
-    { "name": "bright red", "hex": "#d1411e" },
     { "name": "pale yellow", "hex": "#fae072" },
     { "name": "golden yellow", "hex": "#dca94d" },
     { "name": "grey green", "hex": "#839c99" },

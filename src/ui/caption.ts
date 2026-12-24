@@ -5,7 +5,7 @@ import { make } from './dom.ts';
 export interface Caption {
   readonly node: HTMLElement;
   /**
-   * Shows a work, with everything about it once someone has come closer. The new text is laid over
+   * Shows a work, with everything about it once someone has come closer. The new text takes the place of
    * the old one in the direction the paint travels.
    */
   readonly show: (work: Work, href: string, opened: boolean, moving: boolean) => void;
@@ -37,16 +37,27 @@ const textOf = (work: Work, href: string, opened: boolean): HTMLElement => {
   );
 };
 
+/** The old text stays where it was until the new one has gone over it. */
+const wipedAway = (text: HTMLElement): HTMLElement => {
+  text.className = 'caption-text under';
+  text.inert = true;
+  text.setAttribute('aria-hidden', 'true');
+  text.addEventListener('animationend', () => text.remove());
+  return text;
+};
+
 export const createCaption = (): Caption => {
   const node = make('div', { class: 'caption' });
   let shown = '';
+  let current: HTMLElement | null = null;
   const show = (work: Work, href: string, opened: boolean, moving: boolean): void => {
     const now = `${work.slug} ${opened}`;
     if (now === shown) return;
     shown = now;
     const text = textOf(work, href, opened);
     if (moving) text.classList.add('laid');
-    node.replaceChildren(text);
+    node.replaceChildren(...(moving && current ? [wipedAway(current)] : []), text);
+    current = text;
   };
   return { node, show };
 };

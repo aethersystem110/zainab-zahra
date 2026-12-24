@@ -1,5 +1,6 @@
-import { halvesFor, pictureOn, placeWords, type Frame, type PlacedWord } from '../core/layout.ts';
-import type { Rect } from '../core/math.ts';
+import { pictureOn, type Frame } from '../core/layout.ts';
+import { clamp, type Rect } from '../core/math.ts';
+import { halvesFor, nameAt, placeWords, type Name } from '../core/name.ts';
 import { bind, UNIT, type Kit } from './kit.ts';
 import type { PageDraw, SceneDraw } from './scene.ts';
 
@@ -9,24 +10,30 @@ export interface Surface {
   readonly h: number;
 }
 
+const nameOn = ({ sheet }: Kit, frame: Frame, page: PageDraw): Name =>
+  placeWords(sheet, page.script, frame, page.front, page.corner);
+
 const setPage = (kit: Kit, frame: Frame, index: 0 | 1, page: PageDraw, lens: SceneDraw['lens'] | null): void => {
   const { gl, programs, sheet, works, store } = kit;
   const at = (name: string): WebGLUniformLocation | null => programs.ground.at[`uPage[${index}].${name}`] ?? null;
   const work = works[page.work]!;
-  const placed = placeWords(sheet, page.script, frame);
+  const placed = nameOn(kit, frame, page);
+  // the painting inside the letters and their outline shrink with them
+  const size = placed[0].rect.w / nameAt(sheet, page.script, frame, page.front)[0].rect.w;
   const spots = [work.letters.left, work.letters.right] as const;
   const halves = halvesFor(page.script, frame);
   const letters = store.get(page.work, 'letters');
-  const across = pictureOn(frame.folio, work.aspect).w * work.letters.zoom;
+  const across = pictureOn(frame.folio, work.aspect, frame.head).w * work.letters.zoom * size;
   gl.uniform3fv(at('page'), page.page);
   gl.uniform3fv(at('name'), page.name);
   gl.uniform3fv(at('ink'), page.ink);
   gl.uniform4fv(at('word'), placed.flatMap(({ rect: r }) => [r.x, r.y, r.w, r.h]));
   gl.uniform2fv(at('cell'), placed.flatMap(({ cell }) => [...cell]));
-  gl.uniform4fv(at('spot'), halves.flatMap((half) => [spots[half]!.u, spots[half]!.v, half, 0]));
+  gl.uniform4fv(at('spot'), halves.flatMap((half, i) =>
+    [spots[half]!.u, spots[half]!.v, half, placed[i]!.written.w * (half - 0.5)]));
   gl.uniform4f(at('span'), work.letters.left.w, work.letters.left.h, across, letters ? 1 : 0);
   gl.uniform4f(at('lens'), lens?.u ?? 0, lens?.v ?? 0, work.aspect, lens?.amount ?? 0);
-  gl.uniform1f(at('alpha'), page.words);
+  gl.uniform1f(at('line'), frame.unit * clamp(size, 0.6, 1));
   bind(gl, index === 0 ? UNIT.uLetters0 : UNIT.uLetters1, letters ?? kit.blank);
   if (index === 0) bind(gl, UNIT.uLens0, store.get(page.work, 'full') ?? store.get(page.work, 'card') ?? kit.blank);
 };
@@ -43,12 +50,11 @@ const only = (kit: Kit, frame: Frame, surface: Surface, r: Rect): void => {
 };
 
 /** At rest only the two words need work; the rest of the window is one flat colour. */
-const drawQuietPage = (kit: Kit, scene: SceneDraw, surface: Surface, words: readonly PlacedWord[]): void => {
+const drawQuietPage = (kit: Kit, scene: SceneDraw, surface: Surface, words: Name): void => {
   const { gl } = kit;
   const [r, g, b] = scene.from.page;
   gl.clearColor(r, g, b, 1);
   gl.clear(gl.COLOR_BUFFER_BIT);
-  if (scene.from.words <= 0) return;
   gl.enable(gl.SCISSOR_TEST);
   for (const word of words) {
     only(kit, scene.frame, surface, word.rect);
@@ -76,5 +82,5 @@ export const drawPage = (kit: Kit, scene: SceneDraw, surface: Surface): void => 
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     return;
   }
-  drawQuietPage(kit, scene, surface, placeWords(sheet, scene.from.script, scene.frame));
+  drawQuietPage(kit, scene, surface, nameOn(kit, scene.frame, scene.from));
 };

@@ -2,7 +2,6 @@
 import type { Colours, Pigment } from '../../src/core/types.ts';
 import { chroma, contrast, hexToRgb, labToRgb, mix, rgbToLab } from './colour.ts';
 import type { Lab, Rgb } from './colour.ts';
-import { readable } from './og.ts';
 import type { Pixels } from './pixels.ts';
 import { clearOf } from './suggest-letters.ts';
 import { namesFor } from './suggest-names.ts';
@@ -169,9 +168,8 @@ export function inkOn(page: Lab): string {
   return readable;
 }
 
-/** The site moves the parts of a letter that have the page colour toward the name colour. Is that enough to see them? */
-const isSeenOn = (page: Swatch, name: Rgb): boolean =>
-  clearOf(rgbToLab(readable(page.rgb, page.lab, name)), page.lab) > 0.95;
+/** The ruled lines round a painting have the name colour. Can they be seen on the page? */
+const isSeenOn = (page: Swatch, name: Rgb): boolean => clearOf(rgbToLab(name), page.lab) > 0.95;
 
 /** `edges` are the colours along the edges of the picture, `swatches` those of all of it. */
 export function coloursFrom(swatches: readonly Swatch[], edges: readonly Swatch[]): Colours {

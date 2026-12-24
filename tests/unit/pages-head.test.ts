@@ -75,7 +75,7 @@ describe('the head of a work page', () => {
     const html = head('work/tiger-hunt/index.html');
     expect(meta(html, 'og:title')).toBe('Tiger hunt of Ram Singh II');
     expect(meta(html, 'og:description')).toMatch(
-      /^A museum painting that stands in on Zainab Zahra's site\. It is not her work\./,
+      /^A museum painting that stands in on Zainab Zahra’s site\. It is not her work\./,
     );
     expect(meta(html, 'og:description')).toContain('the Cleveland Museum of Art, 1991.168');
     expect(html).not.toMatch(/<title>[^<]*by Zainab Zahra/);

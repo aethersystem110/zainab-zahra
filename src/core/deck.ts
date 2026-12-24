@@ -44,9 +44,12 @@ export const turn = (deck: Deck, folios: number, now: number): Deck => ({
   lastInput: -1e9,
 });
 
-/** A trackpad or a high-resolution wheel. */
-export const scrollBy = (deck: Deck, pixels: number, now: number): Deck =>
-  aimed(deck, deck.target + clamp(pixels, -240, 240) / PIXELS_PER_FOLIO, now);
+/** The further one of two places, seen in the direction of `way`. */
+const further = (a: number, b: number, way: number): number => (way < 0 ? Math.min(a, b) : Math.max(a, b));
+
+/** A trackpad has been pushed this far, in pixels, since the deck was on the folio `from`. It never pulls the deck back. */
+export const follow = (deck: Deck, from: number, pixels: number, now: number): Deck =>
+  aimed(deck, further(deck.target, from + pixels / PIXELS_PER_FOLIO, Math.sign(pixels)), now);
 
 export const goTo = (deck: Deck, slot: number): Deck => ({
   ...deck,
@@ -66,6 +69,14 @@ export const release = (deck: Deck, speed: number, now: number): Deck => ({
   lastInput: -1e9,
 });
 
+/** The fingers have left the trackpad: on to the whole folio where their push will end, and at least one. */
+export const coast = (deck: Deck, from: number, pixels: number): Deck => {
+  const [way, folios] = [Math.sign(pixels), Math.abs(pixels) / PIXELS_PER_FOLIO];
+  const goal = from + (folios < NUDGE ? 0 : way * Math.max(1, Math.round(folios)));
+  const behind = Number.isInteger(deck.target) ? further(goal, deck.target, way) : goal;
+  return goTo(deck, clamp(behind, Math.ceil(deck.pos.x - REACH), Math.floor(deck.pos.x + REACH)));
+};
+
 /** The whole folio on which the deck will come to rest. */
 export const restOf = (deck: Deck): number => {
   const { target, direction } = deck;
@@ -75,10 +86,13 @@ export const restOf = (deck: Deck): number => {
   return Math.round(target);
 };
 
-export const tickDeck = (deck: Deck, now: number, dt: number): Deck => {
+/** How firmly the deck is pulled to its place: gently by itself, and tightly when a hand or a click is waiting. */
+const PULL = { gentle: 8.6, tight: 26 } as const;
+
+export const tickDeck = (deck: Deck, now: number, dt: number, awaited = false): Deck => {
   const resting = !deck.held && now - deck.lastInput > PAUSE_MS;
   const target = resting ? restOf(deck) : deck.target;
-  const moved = spring(deck.pos, target, deck.held ? 26 : 8.6, dt);
+  const moved = spring(deck.pos, target, deck.held || awaited ? PULL.tight : PULL.gentle, dt);
   const pos = resting && settled(moved, target) ? { x: target, v: 0 } : moved;
   let ahead = pos.x;
   const tails = deck.tails.map((tail) => {

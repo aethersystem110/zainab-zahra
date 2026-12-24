@@ -1,13 +1,17 @@
-import { parseHex, toLab } from '../core/colour.ts';
+import { parseHex, type Rgb } from '../core/colour.ts';
 import { composeFolios, scriptOf, type FolioDraw, type Pose } from '../core/compose.ts';
+import { depthOf } from '../core/deck.ts';
 import { groundIsStill } from '../core/ground.ts';
-import { aboutCoversName, openedPicture, pictureOn } from '../core/layout.ts';
-import { clamp, lerpRect, smoothstep, type Rect } from '../core/math.ts';
+import {
+  aboutAt, DEPTH, folioAt, lineOf, openedPicture, paintingAt, pictureOn, type AboutPlace,
+} from '../core/layout.ts';
+import { clamp, lerp, lerpRect, smoothstep, type Rect } from '../core/math.ts';
 import { lifeSizeRect } from '../core/measure.ts';
 import { workAt } from '../core/sequence.ts';
 import type { Colours } from '../core/types.ts';
 import type { FolioPaint, Ink, PageDraw, SceneDraw } from '../render/scene.ts';
-import type { AppState } from './state.ts';
+import { coloursAt } from './page.ts';
+import type { AppState, Wash } from './state.ts';
 
 /** The last strokes land before the movement they belong to ends, so no slivers linger. */
 const FLOOD_DONE = 0.86;
@@ -24,40 +28,49 @@ const inkOf = (c: Colours): Ink => {
   return ink;
 };
 
-export const coloursAt = (state: AppState, slot: number): Colours =>
-  state.tint?.slot === slot ? state.tint.colours : state.works[workAt(state.sequence, slot)]!.colours;
+export const aboutOf = ({ frame, aboutHeight }: AppState): AboutPlace => aboutAt(frame, aboutHeight);
 
-const pageAt = (state: AppState, slot: number, words: number, colours?: Colours): PageDraw => ({
-  work: workAt(state.sequence, slot),
-  script: scriptOf(slot),
-  words,
-  ...inkOf(colours ?? coloursAt(state, slot)),
-});
+/** What her name stands around: the painting, or the text about her once the folio is turned over. */
+const frontOf = (state: AppState, work: number): Rect => {
+  const painting = paintingAt(state.frame, state.works[work]!.aspect);
+  return state.turned.x > 0 ? lerpRect(painting, aboutOf(state).front, smoothstep(0, 1, state.turned.x)) : painting;
+};
+
+/** Beside an opened painting her name stands in the corner, and beside the text about her where that needs its place. */
+export const cornerOf = (state: AppState): number =>
+  Math.max(state.open.x, state.turned.x > 0 && aboutOf(state).crowded ? state.turned.x : 0);
+
+const pageAt = (state: AppState, slot: number, colours?: Colours): PageDraw => {
+  const work = workAt(state.sequence, slot);
+  return {
+    work,
+    script: scriptOf(slot),
+    front: frontOf(state, work),
+    corner: cornerOf(state),
+    ...inkOf(colours ?? coloursAt(state, slot)),
+  };
+};
 
 type Pages = Pick<SceneDraw, 'from' | 'to' | 'f'>;
 
 /** Which page lies on the ground, and which one is being painted over it. */
 const pagesOf = (state: AppState): Pages => {
-  const { ground, wash, deck, frame, turned } = state;
-  const gone = Math.min(1, Math.max(state.open.x, aboutCoversName(frame) ? turned.x : 0) / FLOOD_DONE);
+  const { ground, wash, deck } = state;
   if (state.intro.brush < 1) {
-    const page = pageAt(state, ground.from, 1);
+    const page = pageAt(state, ground.from);
     return { from: page, to: page, f: clamp(state.intro.brush / 0.8, 0, 1) };
+  }
+  if (wash && wash.f < 1) {
+    const f = Math.min(1, wash.f / FLOOD_DONE);
+    return { from: pageAt(state, wash.slot, wash.from), to: pageAt(state, wash.slot, wash.to), f };
   }
   if (!groundIsStill(ground, deck.pos.x)) {
     const f = Math.min(1, ground.f / FLOOD_DONE);
-    const to = pageAt(state, ground.to, 1 - gone);
-    return f >= 1 ? { from: to, to: null, f: 0 } : { from: pageAt(state, ground.from, 1 - gone), to, f };
+    const to = pageAt(state, ground.to);
+    return f >= 1 ? { from: to, to: null, f: 0 } : { from: pageAt(state, ground.from), to, f };
   }
   const slot = Math.round(deck.pos.x);
-  if (wash) return { from: pageAt(state, slot, 0, wash.from), to: pageAt(state, slot, 0, wash.to), f: wash.f };
-  if (gone >= 1) return { from: pageAt(state, slot, 0), to: null, f: 0 };
-  if (gone > 0) {
-    const own = state.works[workAt(state.sequence, slot)]!.colours;
-    return { from: pageAt(state, slot, 1, own), to: pageAt(state, slot, 0), f: gone };
-  }
-  const next = state.trail.strokes.length > 0 ? pageAt(state, slot + 1, 1) : null;
-  return { from: pageAt(state, slot, 1), to: next, f: 0 };
+  return { from: pageAt(state, slot), to: state.trail.strokes.length > 0 ? pageAt(state, slot + 1) : null, f: 0 };
 };
 
 /** A work at its real size, moved to where a visitor has pushed it. */
@@ -71,60 +84,84 @@ export const lifeRectOf = (state: AppState, work: number): Rect | null => {
 export const poseOf = (state: AppState): Pose => ({
   frame: state.frame,
   deck: state.deck,
+  ground: state.ground,
   sequence: state.sequence,
   aspects: state.works.map((w) => w.aspect),
   open: state.open.x,
   turned: state.turned.x,
+  turnedSlot: state.turnedSlot,
+  back: aboutOf(state).back,
   squared: state.squared.x,
   intro: state.intro.brush,
   view: state.view,
   life: state.life.x,
   lifeRectOf: (work) => lifeRectOf(state, work),
-  lifted: state.lift,
+  lifts: state.lifts,
   tilt: state.tilt,
 });
 
+const mixed = (a: Rgb, b: Rgb, share: number): Rgb => [lerp(a[0], b[0], share), lerp(a[1], b[1], share), lerp(a[2], b[2], share)];
+
+/** The front folio takes the new colour of its page while the strokes are still close around it. */
+const washed = ({ from, to, f }: Wash): Ink => {
+  const [a, b, share] = [inkOf(from), inkOf(to), Math.min(1, f * 3)];
+  return { page: mixed(a.page, b.page, share), name: mixed(a.name, b.name, share), ink: mixed(a.ink, b.ink, share) };
+};
+
 const paintOf = (state: AppState, pose: FolioDraw): FolioPaint => {
-  const { frame, only } = state;
+  const { frame, only, wash } = state;
   const { aspect } = state.works[pose.work]!;
   const front = Math.abs(pose.depth) < 0.5;
-  const mounted = pictureOn(frame.folio, aspect);
-  const unit = frame.folio.w / 360;
+  const mounted = pictureOn(frame.folio, aspect, frame.head);
+  const unit = lineOf(frame);
   const enlarged = (pose.picture.w / mounted.w) * unit;
   const turning = Math.sin(Math.PI * clamp(pose.turned, 0, 1));
-  const colours = front && state.wash ? state.wash.to : coloursAt(state, pose.slot);
   return {
     pose,
-    ...inkOf(colours),
+    ...(wash?.slot === pose.slot ? washed(wash) : inkOf(coloursAt(state, pose.slot))),
     aspect,
     detail: state.detail.get(pose.slot) ?? 1.1,
     line: pose.turned > 0 ? enlarged + (unit * 1.15 - enlarged) * smoothstep(0, 1, pose.turned) : enlarged,
     loose: Math.max(clamp(Math.abs(pose.depth) * 5 - 0.05, 0, 1), turning),
     scan: front ? state.scan : 0,
-    only: front && only.hex && only.amount > 0 ? { lab: toLab(parseHex(only.hex)), amount: only.amount } : null,
+    only: front && only.lab && only.amount > 0 ? { lab: only.lab, amount: only.amount } : null,
   };
 };
 
-/** Strokes fly outwards from the painting that is arriving. */
+/** Strokes fly outwards from the painting that is arriving, also while it is still out of sight. */
 const sourceOf = (state: AppState, folios: readonly FolioDraw[]): Rect => {
-  if (state.intro.brush < 1) return state.frame.folio;
-  const slot = groundIsStill(state.ground, state.deck.pos.x) ? Math.round(state.deck.pos.x) : state.ground.to;
+  const { frame, deck, ground, wash } = state;
+  if (state.intro.brush < 1) return frame.folio;
+  const arriving = groundIsStill(ground, deck.pos.x) ? Math.round(deck.pos.x) : ground.to;
+  const slot = wash && wash.f < 1 ? wash.slot : arriving;
   const folio = folios.find((f) => f.slot === slot);
-  const rest = state.frame.folio;
-  if (!folio) return rest;
-  const opened = openedPicture(state.works[folio.work]!.aspect, state.frame);
-  return lerpRect(folio.paper, opened, state.open.x);
+  const paper = folio?.paper ?? folioAt(clamp(depthOf(deck, slot), -1.35, DEPTH), frame);
+  const opened = openedPicture(state.works[workAt(state.sequence, slot)]!.aspect, frame);
+  return lerpRect(paper, opened, state.open.x);
 };
 
-export const sceneOf = (state: AppState, folios: readonly FolioDraw[], now: number): SceneDraw => ({
-  frame: state.frame,
-  now,
-  ...pagesOf(state),
-  source: sourceOf(state, folios),
-  trail: state.trail,
-  field: state.intro.brush < 1 ? { work: workAt(state.sequence, state.ground.from), grow: state.intro.grow } : null,
-  lens: state.lens,
-  folios: folios.map((pose) => paintOf(state, pose)),
-});
+/** From this many folios a second on they take the colour of the page, and wholly at the second number. */
+const RACING = [3.3, 6.5] as const;
+
+/** Paintings that race past would flash. They take most of the colour the page has at that moment. */
+const airOf = ({ deck }: AppState, { from, to, f }: Pages): SceneDraw['air'] => {
+  const amount = 0.9 * smoothstep(...RACING, Math.abs(deck.pos.v));
+  return { amount, colour: mixed(from.page, (to ?? from).page, smoothstep(0, 0.35, to ? f : 0)) };
+};
+
+export const sceneOf = (state: AppState, folios: readonly FolioDraw[], now: number): SceneDraw => {
+  const pages = pagesOf(state);
+  return {
+    frame: state.frame,
+    now,
+    ...pages,
+    source: sourceOf(state, folios),
+    trail: state.trail,
+    field: state.intro.brush < 1 ? { work: workAt(state.sequence, state.ground.from), grow: state.intro.grow } : null,
+    lens: state.lens,
+    air: airOf(state, pages),
+    folios: folios.map((pose) => paintOf(state, pose)),
+  };
+};
 
 export const foliosOf = (state: AppState): readonly FolioDraw[] => composeFolios(poseOf(state));

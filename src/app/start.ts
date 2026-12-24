@@ -1,12 +1,13 @@
 import { guessPixelsPerMm, validCalibration } from '../core/measure.ts';
-import { frameOf, type Frame, type WordSheet } from '../core/layout.ts';
+import { frameOf, type Frame } from '../core/layout.ts';
+import type { WordSheet } from '../core/name.ts';
 import type { Site, Work } from '../core/types.ts';
 import { listenToKeys } from '../input/keys.ts';
 import { listenToPointer } from '../input/pointer.ts';
 import { listenToWheel } from '../input/wheel.ts';
 import type { Gl } from '../render/gl.ts';
+import { roomFor } from '../render/room.ts';
 import { createStage, type Stage } from '../render/stage.ts';
-import { budgetFor } from '../render/store.ts';
 import { createRouter } from '../router.ts';
 import { createInterface } from '../ui/interface.ts';
 import { createList } from '../ui/list.ts';
@@ -95,19 +96,27 @@ const need = <T extends Element>(selector: string, type: new () => T): T => {
 
 /** Back to where the keyboard was. If that was nowhere, it still has to leave the button that goes away. */
 const focusAgain = (place: HTMLElement | null): void => {
-  if (place?.isConnected && place !== document.body) place.focus({ preventScroll: true });
+  // the caption is written anew, and the link in it that opened the painting as well
+  const now = place?.matches('[data-open]') ? document.querySelector<HTMLElement>('.caption-text:not(.under) [data-open]') : place;
+  if (now?.isConnected && now !== document.body) now.focus({ preventScroll: true });
   else if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 };
 
-/** Everything that reacts to the visitor. Returns the function that runs after each drawn frame. */
-const connect = (
-  { site, base }: Ingredients, machine: Machine, canvas: HTMLCanvasElement,
-): ((state: AppState, folios: ReturnType<Machine['folios']>) => void) => {
+interface Connected {
+  /** Runs after each drawn frame. */
+  readonly after: (state: AppState, folios: ReturnType<Machine['folios']>) => void;
+  /** Measures the text about her, whose folio is as high as the text. */
+  readonly measure: () => void;
+}
+
+/** Everything that reacts to the visitor. */
+const connect = (all: Ingredients, machine: Machine, canvas: HTMLCanvasElement): Connected => {
+  const { site, base } = all;
   const main = need('#main', HTMLElement);
   const router = createRouter(machine, site, base);
   let mode: Mode = machine.state().mode;
   let returnTo: HTMLElement | null = null;
-  const ui = createInterface(need('#ui', HTMLElement), site, base, {
+  const ui = createInterface(need('#ui', HTMLElement), all, {
     onFilter: (filter) => machine.send((s) => act.pickFilter(s, filter)),
     onClose: () => machine.send(act.close),
     onStep: (by) => machine.send((s) => act.step(s, by, performance.now())),
@@ -125,17 +134,26 @@ const connect = (
   listenToPointer(canvas, machine);
   listenToLinks(machine);
   const list = createList(main, machine.state().works, (work) => machine.send((s) => act.goToWork(s, work)));
-  return (state, folios) => {
+  const after = (state: AppState, folios: ReturnType<Machine['folios']>): void => {
+    const { activeElement } = document;
     router.follow(state);
     ui.show(state, folios);
     list.show(act.frontWork(state));
     if (state.mode === mode) return;
-    if (mode === 'deck') returnTo = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (mode === 'deck') returnTo = activeElement instanceof HTMLElement ? activeElement : null;
     mode = state.mode;
     main.inert = mode !== 'deck';
     if (mode === 'deck') focusAgain(returnTo);
     else ui.focusOpened(state);
   };
+  const measure = (): void => {
+    const aboutHeight = ui.aboutHeight(machine.state().frame);
+    machine.send((s) => (s.aboutHeight === aboutHeight ? s : { ...s, aboutHeight }));
+  };
+  measure();
+  // letters of another font take another height
+  document.fonts.addEventListener('loadingdone', measure);
+  return { after, measure };
 };
 
 /** Links to paintings and to the text about her open in place. Everything else is left alone. */
@@ -150,7 +168,7 @@ const listenToLinks = (machine: Machine): void => {
     const index = indexOf(link);
     if (link.hasAttribute('data-open')) machine.send(act.openFront);
     else if (link.hasAttribute('data-about')) machine.send(act.showAbout);
-    else if (link.closest('.site')) machine.send(act.close);
+    else if (link.hasAttribute('data-home') || link.closest('.site')) machine.send(act.close);
     else if (index >= 0 && link.matches('.works .picture')) machine.send((s) => act.openFront(act.goToWork(s, index)));
     else return;
     e.preventDefault();
@@ -164,11 +182,17 @@ const frameNow = (canvas: HTMLCanvasElement): Frame =>
 /** How long a device may keep the graphics card to itself while someone is looking. */
 const PATIENCE_MS = 5000;
 
+interface Survival {
+  readonly lose: () => void;
+  readonly build: () => void;
+  readonly giveUp: (why: Error) => void;
+}
+
 /**
  * Phones take the graphics card away from pages in the background. Then everything on it is gone,
  * and is made again as soon as the card is back.
  */
-const survive = (canvas: HTMLCanvasElement, machine: Machine, build: () => void, giveUp: (why: Error) => void): void => {
+const survive = (canvas: HTMLCanvasElement, { lose, build, giveUp }: Survival): void => {
   let timer = 0;
   const waitForIt = (): void => {
     window.clearTimeout(timer);
@@ -177,7 +201,7 @@ const survive = (canvas: HTMLCanvasElement, machine: Machine, build: () => void,
   };
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
-    machine.use(null);
+    lose();
     canvas.hidden = true;
     waitForIt();
   });
@@ -189,15 +213,28 @@ const survive = (canvas: HTMLCanvasElement, machine: Machine, build: () => void,
   document.addEventListener('visibilitychange', waitForIt);
 };
 
+/** The canvas follows the size of its window, and the sharpness of the screen the window is moved to. */
 const watchWindow = (canvas: HTMLCanvasElement, machine: Machine, fit: () => void): void => {
-  new ResizeObserver(() => {
+  let ratio = devicePixelRatio;
+  const follow = (): void => {
     const frame = frameNow(canvas);
     const old = machine.state().frame;
-    if (canvas.hidden || (frame.vw === old.vw && frame.vh === old.vh)) return;
+    if (canvas.hidden || (frame.vw === old.vw && frame.vh === old.vh && ratio === devicePixelRatio)) return;
+    ratio = devicePixelRatio;
     machine.send((s) => act.resize(s, frame));
     fit();
-    machine.wake();
-  }).observe(canvas);
+    // a new size empties the canvas, and the browser is about to show it
+    machine.redraw();
+  };
+  const watchScreen = (): void => {
+    const same = matchMedia(`(resolution: ${devicePixelRatio}dppx)`);
+    same.addEventListener('change', () => {
+      follow();
+      watchScreen();
+    }, { once: true });
+  };
+  new ResizeObserver(follow).observe(canvas);
+  watchScreen();
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   motion.addEventListener('change', () => machine.send((s) => ({ ...s, calm: motion.matches })));
 };
@@ -206,20 +243,27 @@ export const startApp = (all: Ingredients): Machine => {
   const canvas = need('#stage', HTMLCanvasElement);
   const gl = contextOf(canvas);
   const start = firstState(all.works, frameNow(canvas));
-  let after: ReturnType<typeof connect> = () => undefined;
+  let connected: Connected | null = null;
   let stage: Stage | null = null;
-  const machine = createMachine(start, (state, folios) => after(state, folios));
+  const machine = createMachine(start, (state, folios) => connected?.after(state, folios));
   const fit = (): void => stage?.renderer.resize(machine.state().frame, devicePixelRatio || 1);
   const build = (): void => {
     const { works, sheet, wordsUrl, base } = all;
-    const megabytes = budgetFor(byTouch());
-    stage = createStage({ gl, works, sheet, wordsUrl, base, megabytes, onChange: machine.wake });
+    stage = createStage({ gl, works, sheet, wordsUrl, base, room: roomFor(byTouch()), onChange: machine.wake });
     fit();
     machine.use(stage);
   };
   build();
-  after = connect(all, machine, canvas);
-  watchWindow(canvas, machine, fit);
-  survive(canvas, machine, build, all.onFailure);
+  connected = connect(all, machine, canvas);
+  const { measure } = connected;
+  watchWindow(canvas, machine, () => {
+    fit();
+    measure();
+  });
+  const lose = (): void => {
+    stage?.store.end();
+    machine.use(null);
+  };
+  survive(canvas, { lose, build, giveUp: all.onFailure });
   return machine;
 };

@@ -75,7 +75,7 @@ describe('the text about her', () => {
   test('stays where it is while the deck is asked to turn', () => {
     const v = new Visitor({ mode: 'about', work: 2 });
     v.doesNow((s, now) => act.step(s, 1, now));
-    v.doesNow((s, now) => act.scroll(s, 200, now));
+    v.scrolls(30).clicks(2);
     v.doesNow(act.grab).doesNow((s, now) => act.pull(s, 9, now)).does((s) => act.bringForward(s, 4));
     v.settle();
     expect([v.state.mode, v.front]).toEqual(['about', 2]);
@@ -116,10 +116,34 @@ describe('pushing an opened painting away', () => {
     push(push(v, 0.6), 0.6).settle();
     expect(v.state.mode).toBe('work');
   });
-  test('the rest of the same push does not turn the deck', () => {
+
+  test('the rest of the same push does not turn the deck, however long it goes on', () => {
     const v = new Visitor({ mode: 'work', work: 6 });
-    while (v.state.mode === 'work') push(v, Math.exp(-40 * 0.0034)).frame();
-    v.doesNow((s, now) => act.scroll(s, 40, now)).settle();
+    while (v.state.mode === 'work') v.scrolls(40).frame();
+    for (let i = 0; i < 90; i += 1) v.scrolls(Math.max(1, 40 * 0.96 ** i)).frame();
+    v.settle();
     expect(v.front).toBe(6);
+    for (let i = 0; i < 12; i += 1) v.scrolls(20).frame();
+    v.settle();
+    expect(v.front).toBeGreaterThan(6);
+  });
+
+  test('nor do the last clicks of a wheel', () => {
+    const v = new Visitor({ mode: 'work', work: 6 });
+    while (v.state.mode === 'work') v.clicks(1).frames(4);
+    for (let i = 0; i < 4; i += 1) v.clicks(1).frames(4);
+    v.settle();
+    expect(v.front).toBe(6);
+    v.clicks(1).settle();
+    expect(v.front).toBe(7);
+  });
+
+  test('does not happen by the rest of a push that has turned the deck before', () => {
+    const v = new Visitor({ work: 3 });
+    for (let i = 0; i < 14; i += 1) v.scrolls(30 * 0.9 ** i).frame();
+    v.does(act.openFront);
+    for (let i = 0; i < 60; i += 1) v.scrolls(Math.max(1, 7 * 0.95 ** i)).frame();
+    v.settle();
+    expect([v.state.mode, v.state.away, v.state.view.zoom]).toEqual(['work', 0, 1]);
   });
 });

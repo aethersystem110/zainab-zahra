@@ -70,6 +70,37 @@ test('a colour of the painting becomes the page, and gives it back', async ({ pa
   await dab.click();
   await atRest(page);
   expect(await pageColour(page)).toBe(own);
+  await dab.focus();
+  await page.keyboard.press('Enter');
+  await atRest(page);
+  await expect(dab).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('her name leads from a painting and from the text about her back to the deck', async ({ page }) => {
+  await open(page);
+  const home = page.url();
+  for (const way of ['#ui .caption h2 a', '#ui .menu a']) {
+    await page.locator(way).first().click();
+    await atRest(page);
+    expect(page.url()).not.toBe(home);
+    // hers in the corner, or the plain way back where her large name stays in its place
+    const name = page.locator('#ui .home');
+    if (await name.isVisible()) await name.click();
+    else await page.keyboard.press('Escape');
+    await atRest(page);
+    expect(page.url()).toBe(home);
+    expect(await page.evaluate(() => window.deck!.state().mode)).toBe('deck');
+  }
+});
+
+test('the page about her is as high as its text', async ({ page }) => {
+  await open(page, './about/');
+  const [back, text] = await page.evaluate(() => {
+    const box = document.querySelector('#ui .about-back')!;
+    return [box.getBoundingClientRect().bottom, box.lastElementChild!.getBoundingClientRect().bottom] as const;
+  });
+  expect(back - text).toBeGreaterThan(12);
+  expect(back - text).toBeLessThan(60);
 });
 
 test('the wheel brings an opened painting closer and pushes it away again', async ({ page }) => {

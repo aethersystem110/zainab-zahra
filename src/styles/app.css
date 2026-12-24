@@ -112,12 +112,23 @@ html:not(.live) :is(#stage, #ui), .live #stage[hidden] { display: none; }
 
 #ui .note { margin-block: 0.6em; }
 
-/* the new text is brushed over the old one, away from the painting like the page itself */
+/* the new text takes the place of the old one, away from the painting like the page itself */
 #ui .laid { animation: laid 0.42s cubic-bezier(0.3, 0, 0.2, 1) both; }
+
+#ui .under {
+  position: absolute;
+  inset: auto 0 0;
+  animation: under 0.42s cubic-bezier(0.3, 0, 0.2, 1) both;
+}
 
 @keyframes laid {
   from { clip-path: inset(-12% -4% -12% 104%); }
   to { clip-path: inset(-12% -4% -12% -4%); }
+}
+
+@keyframes under {
+  from { clip-path: inset(-12% -4% -12% -4%); }
+  to { clip-path: inset(-12% 104% -12% -4%); }
 }
 
 /* ---- the words at the bottom right ---- */
@@ -128,8 +139,18 @@ html:not(.live) :is(#stage, #ui), .live #stage[hidden] { display: none; }
   font-size: 1.0625rem;
 }
 
-#ui .menu, #ui .menu > div, #ui .tools > div { display: flex; gap: clamp(1.1rem, 1.7vw, 1.9rem); }
-#ui .tools { display: grid; justify-items: end; }
+#ui .menu, #ui .menu > div { display: flex; gap: clamp(1.1rem, 1.7vw, 1.9rem); }
+
+/* two columns that both end on the right, so a longer word moves nothing */
+#ui .tools {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-items: end;
+  column-gap: clamp(1.1rem, 1.7vw, 1.9rem);
+}
+
+#ui .share:has(+ [hidden]) { grid-column: 2; }
+#ui .previous { grid-column: 1; }
 
 #ui :is(.menu, .tools) :is(button, a) {
   position: relative;
@@ -152,6 +173,16 @@ html:not(.live) :is(#stage, #ui), .live #stage[hidden] { display: none; }
 @media (hover: hover) {
   #ui :is(.menu, .tools) :is(button, a):hover::after { clip-path: inset(0 0 0 0); }
 }
+
+/* where a stroke lies under the word already, the keyboard's place is a thicker one */
+.live:not([data-by-pointer]) #ui :is(.menu, .tools) :is(button, a):focus-visible {
+  outline: 0;
+  &::after { clip-path: inset(0); height: 0.92em; bottom: -0.3em; }
+}
+
+/* ---- her small name in the corner, which is painted; this is only what one can hit ---- */
+
+#ui .home { display: block; }
 
 /* ---- an opened painting ---- */
 
@@ -179,19 +210,21 @@ html:not(.live) :is(#stage, #ui), .live #stage[hidden] { display: none; }
 }
 
 #ui .dab svg { display: block; width: 100%; height: 100%; overflow: visible; }
-#ui .dab path { fill: var(--dab); stroke: var(--ink); stroke-width: 0; transition: stroke-width 0.15s; }
-#ui .dab[data-faint] path { stroke-width: 1px; }
-#ui .dab[aria-pressed='true'] path { stroke-width: 1.8px; }
+/* the hairs of a stroke are drawn one by one, so its outline lies under all of them */
+#ui .dab path { fill: var(--dab); stroke: var(--ink); stroke-width: 0; stroke-linejoin: round; paint-order: stroke; transition: stroke-width 0.15s; }
+#ui .dab[data-faint] path { stroke-width: 2px; }
+#ui .dab[aria-pressed='true'] path { stroke-width: 3.6px; }
 @media (hover: hover) { #ui .dab:hover { transform: scaleX(1.32); } }
 
+/* its place under the painting comes from interface.ts */
 #ui .scale {
-  bottom: calc(1.1rem + env(safe-area-inset-bottom));
   left: 50%;
   display: flex;
   align-items: center;
   gap: 0.6rem;
   translate: -50% 0;
   padding: 0.35rem 0.8rem;
+  line-height: 1.2;
   pointer-events: none;
 }
 
@@ -204,6 +237,7 @@ html:not(.live) :is(#stage, #ui), .live #stage[hidden] { display: none; }
 /* what belongs to the other view waits out of sight, and out of reach of the keyboard */
 .live:not([data-mode='work']) #ui :is(.palette, .tools, .close, .scale),
 .live[data-mode='work'] #ui .menu,
+.live[data-mode='about'] #ui .caption,
 .live[data-crowded] #ui :is(.caption, .palette),
 .live[data-crowded]:not([data-life]) #ui .tools,
 .live[data-life] #ui :is(.palette, .scale) {
@@ -215,17 +249,19 @@ html:not(.live) :is(#stage, #ui), .live #stage[hidden] { display: none; }
 #ui :is(.palette, .tools, .close, .scale, .menu, .caption) { transition: opacity 0.3s 0.12s; }
 
 /* over the painting itself, words need paper under them */
-.live[data-crowded] #ui :is(.close, .scale) { background: var(--page); }
+.live[data-crowded] #ui .close, #ui .scale[data-over] { background: var(--page); }
 .live[data-crowded][data-life] #ui .tools { background: var(--page); box-shadow: 0 0 0 0.9rem var(--page); }
 
 /* ---- pointing at a folio further back ---- */
 
 #ui .peek {
   top: 0;
-  left: 0;
-  font: 560 1.5rem/1 var(--title);
+  left: var(--beside);
+  width: max-content;
+  max-width: calc(100vw - var(--beside) - var(--edge));
+  font: 560 1.5rem/1.04 var(--title);
   letter-spacing: -0.015em;
-  white-space: nowrap;
+  text-wrap: balance;
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.14s;
@@ -279,7 +315,7 @@ html:not(.live) :is(#stage, #ui), .live #stage[hidden] { display: none; }
   display: flex;
   flex-direction: column;
   gap: 1.05em;
-  padding: clamp(1.3rem, 4.2vh, 3rem) clamp(1.3rem, 2.7vw, 3rem);
+  padding: clamp(1.4rem, 4.4vh, 3rem) clamp(1.3rem, 2.7vw, 2.7rem) clamp(1.1rem, 3.4vh, 2.3rem);
   overflow-y: auto;
   overscroll-behavior: contain;
   font-size: clamp(0.9375rem, 2.05vh, 1.25rem);
@@ -287,15 +323,18 @@ html:not(.live) :is(#stage, #ui), .live #stage[hidden] { display: none; }
 }
 
 #ui .about-back p { text-wrap: pretty; }
-#ui .about-back p:first-child { font-size: 1.35em; line-height: 1.3; font-weight: 500; }
+#ui .about-back p:first-child {
+  font: 560 clamp(1.5rem, 1.05rem + 0.95vw, 2.35rem)/1.08 var(--title);
+  letter-spacing: -0.018em;
+  text-wrap: balance;
+}
 #ui .about-back a { text-decoration: underline; text-underline-offset: 0.18em; }
-#ui .about-back button { align-self: flex-start; margin-top: auto; padding-block: 0.4rem; text-decoration: underline; text-underline-offset: 0.18em; }
+#ui .about-back button { align-self: flex-start; padding-block: 0.4rem; text-decoration: underline; text-underline-offset: 0.18em; }
 
 /* ---- low windows, such as a phone on its side; frameOf in layout.ts decides which ---- */
 
 :where([data-low]:not([data-stacked])) {
   &.live:not([data-crowded]) #ui .scale { display: none; }
-  &.live[data-mode='about'] #ui .caption { visibility: hidden; }
   &.live:not([data-mode='work']) #ui .origin { display: none; }
   &.live #ui { font-size: 0.875rem; }
   #ui .caption h2 { font-size: 1.35rem; }
@@ -316,8 +355,9 @@ html:not(.live) :is(#stage, #ui), .live #stage[hidden] { display: none; }
     pointer-events: none;
   }
 
-  &.live #ui > :is(.palette, .caption, .menu, .tools) { position: static; }
-  #ui > :is(.palette, .menu, .tools, .close, .bank-card, .about-back) { pointer-events: auto; }
+  &.live #ui > :is(.palette, .menu, .tools) { position: static; }
+  &.live #ui > .caption { position: relative; inset: auto; }
+  #ui > :is(.home, .palette, .menu, .tools, .close, .bank-card, .about-back) { pointer-events: auto; }
   #ui .palette { grid-row: 1; }
   #ui .caption { grid-row: 2; width: auto; }
   #ui :is(.menu, .tools) { grid-area: 3 / 1; justify-content: space-between; font-size: 1.07em; }
@@ -326,8 +366,9 @@ html:not(.live) :is(#stage, #ui), .live #stage[hidden] { display: none; }
   &.live:not([data-mode='work']) #ui .origin { display: none; }
 
   #ui .menu > div { gap: 1.15em; }
-  #ui .tools { display: flex; }
-  #ui .tools > div { gap: 1.15em; }
+  #ui .menu > a:only-child { margin-left: auto; }
+  #ui .tools { display: flex; column-gap: 1.15em; }
+  #ui .previous { margin-left: auto; }
   #ui :is(.menu, .tools) :is(button, a) { padding-block: 0.72em 0.8em; }
   #ui :is(.menu, .tools) :is(button, a)::after { bottom: 0.32em; }
 
@@ -341,7 +382,6 @@ html:not(.live) :is(#stage, #ui), .live #stage[hidden] { display: none; }
     clip-path: inset(-0.4rem -100vmax -100vmax);
   }
   &.live:not([data-crowded]) #ui .scale { display: none; }
-  &.live[data-mode='about'] #ui .caption { visibility: hidden; }
   &.live[data-low] #ui :is(.origin, .closer) { display: none; }
 }
 

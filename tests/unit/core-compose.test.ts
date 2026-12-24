@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { composeFolios, detailFor, folioUnder, scriptOf, type FolioDraw } from '../../src/core/compose.ts';
-import { deckAt, depthOf, goTo, scrollBy, tickDeck, turn, type Deck } from '../../src/core/deck.ts';
-import { backOfFolio, frameOf, openedPicture } from '../../src/core/layout.ts';
+import { composeFolios, detailFor, folioUnder, lowered, scriptOf, type FolioDraw } from '../../src/core/compose.ts';
+import { deckAt, depthOf, goTo, tickDeck, turn, type Deck } from '../../src/core/deck.ts';
+import { frameOf, openedPicture } from '../../src/core/layout.ts';
 import { refilter, sequenceOf } from '../../src/core/sequence.ts';
 import {
-  allFinite, anyStep, ASPECTS, between, failing, FRAMES, LAPTOP, liesIn, nameOf, poseWith, seeded, upTo, wholeBetween, windowOf,
+  allFinite, anyStep, ASPECTS, between, failing, FRAMES, LAPTOP, liesIn, nameOf, poseWith, scrollBy, seeded, upTo, wholeBetween, windowOf,
 } from './core.fixture.ts';
 
 const MOVED = [LAPTOP, frameOf(280, 480), frameOf(390, 844), frameOf(1024, 768), frameOf(5120, 2160)];
@@ -147,10 +147,12 @@ describe('opening and turning over', () => {
 
   it('ends on the back of the folio, where the text stands', () => {
     for (const frame of MOVED) {
-      const { picture, turned } = frontOf(composeFolios(poseWith({ frame, turned: 1 })));
-      const back = backOfFolio(frame);
-      expect([picture.x, picture.y, picture.w, picture.h]).toEqual([back.x, back.y, back.w, back.h].map((v) => expect.closeTo(v, 6)));
-      expect(turned).toBe(1);
+      const pose = poseWith({ frame, turned: 1 });
+      const { picture, paper, turned } = frontOf(composeFolios(pose));
+      const { x, y, w, h } = pose.back;
+      const there = { x: expect.closeTo(x, 6), y: expect.closeTo(y, 6), w: expect.closeTo(w, 6), h: expect.closeTo(h, 6) };
+      // no strip of its paper is left where the painting was
+      expect([picture, paper, turned]).toEqual([there, there, 1]);
     }
   });
 
@@ -162,11 +164,58 @@ describe('opening and turning over', () => {
         deck: scrollBy(deckAt(wholeBetween(random, -9, 9)), between(random, -240, 240), 0),
         open: random(), turned: random(), squared: random(), intro: random(), life: random(),
         lifeRectOf: () => (random() < 0.5 ? null : { x: 10, y: 10, w: 900, h: 700 }),
-        lifted: { slot: 2, amount: random() },
+        lifts: new Map([[1, random()], [2, random()]]),
       }));
       expect(allFinite(folios)).toBe(true);
       expect(folios.every((f) => [f.alpha, f.paperAlpha, f.visible].every((v) => v >= 0 && v <= 1))).toBe(true);
     }
+  });
+});
+
+describe('folios that come up from the pile', () => {
+  it('stay inside the window, also the furthest one', () => {
+    const lifts = new Map(upTo(7).map((slot) => [slot, 1]));
+    expect(failing(FRAMES, (frame) => composeFolios(poseWith({ frame, lifts })).every((f) => f.alpha === 0 || f.paper.y > 0))).toEqual([]);
+  });
+
+  it('are found where they lie when nobody points at them', () => {
+    for (const frame of MOVED) {
+      const lifting = { frame, lifts: new Map([[1, 1], [2, 0.4], [5, 1]]) };
+      const [down, flat] = [lowered(composeFolios(poseWith(lifting)), lifting), composeFolios(poseWith({ frame }))];
+      down.forEach((folio, i) => expect(folio.paper.y).toBeCloseTo(flat[i]!.paper.y, 9));
+    }
+  });
+});
+
+describe('what the folio in front hides', () => {
+  it('ends where that folio begins, also where its margin has become the page', () => {
+    const folios = composeFolios(poseWith());
+    folios.slice(0, -1).forEach((folio, i) => {
+      if (folio.depth > 0.02) expect(folio.bottom).toBe(folios[i + 1]!.paper.y);
+    });
+    expect(frontOf(folios).bottom).toBeNull();
+  });
+
+  it('is not hidden by a folio one can see through', () => {
+    const folios = composeFolios(poseWith({ open: 0.8 }));
+    expect(folios.filter((f) => f.depth > 0.02 && f.depth < 1.5).every((f) => f.bottom === null)).toBe(true);
+  });
+});
+
+describe('the margin of the folio in front', () => {
+  const marginAt = (change: Parameters<typeof poseWith>[0]): number => {
+    const { paper, picture } = frontOf(composeFolios(poseWith(change)));
+    return paper.w - picture.w;
+  };
+
+  it('is the page itself once the page has its colour, so only the ruled lines are left of it', () => {
+    expect(marginAt({})).toBeCloseTo((14 * LAPTOP.folio.w) / 360, 6);
+  });
+
+  it('is paper as long as the page still has another colour, or the deck is just arriving', () => {
+    const paper = LAPTOP.folio.w;
+    expect(frontOf(composeFolios(poseWith({ ground: { from: 1, to: 1, f: 0 } }))).paper.w).toBeCloseTo(paper, 6);
+    expect(frontOf(composeFolios(poseWith({ intro: 0.5 }))).paper.w).toBeCloseTo(paper, 6);
   });
 });
 
@@ -175,6 +224,7 @@ describe('pointing at the deck', () => {
     const folios = composeFolios(poseWith());
     const { paper, picture } = frontOf(folios);
     const middle = paper.x + paper.w / 2;
+    expect(paper.w).toBeGreaterThan(picture.w + 4);
     expect(folioUnder(folios, middle, picture.y + picture.h / 2)).toMatchObject({ folio: { depth: 0 }, onPicture: true });
     expect(folioUnder(folios, paper.x + 2, paper.y + 2)).toMatchObject({ folio: { depth: 0 }, onPicture: false });
     expect(folioUnder(folios, middle, paper.y - 5)).toMatchObject({ folio: { depth: 1 } });

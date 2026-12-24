@@ -1,14 +1,19 @@
 import { factsLine } from '../../plugins/facts.ts';
 import { frontWork, workInFront } from '../app/actions.ts';
-import { coloursAt, lifeRectOf } from '../app/scene.ts';
-import type { AppState, Filter } from '../app/state.ts';
-import { scriptOf, type FolioDraw } from '../core/compose.ts';
+import { coloursAt } from '../app/page.ts';
+import { aboutOf, cornerOf, lifeRectOf } from '../app/scene.ts';
+import { filtersFor, type AppState, type Filter } from '../app/state.ts';
+import { lowered, scriptOf, type FolioDraw } from '../core/compose.ts';
 import { groundIsStill, pageOf } from '../core/ground.ts';
-import { backOfFolio, crowdsText, deckRoom, roomsOf } from '../core/layout.ts';
+import {
+  crowdsText, deckRoom, framed, lineOf, openedPainting, pictureOn, roomsOf, type Frame,
+} from '../core/layout.ts';
+import type { Rect } from '../core/math.ts';
 import { bankCardOutline, scaleBar } from '../core/measure.ts';
+import { cornerPlace, type WordSheet } from '../core/name.ts';
 import { pathOf } from '../core/routes.ts';
 import { workAt } from '../core/sequence.ts';
-import type { Site } from '../core/types.ts';
+import type { Site, Work } from '../core/types.ts';
 import { createAbout } from './about.ts';
 import { createCaption } from './caption.ts';
 import { button, make, setStyle, setText, toggle } from './dom.ts';
@@ -27,8 +32,19 @@ export interface Interface {
   readonly show: (state: AppState, folios: readonly FolioDraw[]) => void;
   /** Where the keyboard goes when a painting or the text about her opens. */
   readonly focusOpened: (state: AppState) => void;
-  readonly refresh: () => void;
+  /** How high the text about her is in a window of this size. */
+  readonly aboutHeight: (frame: Frame) => number;
 }
+
+export interface Contents {
+  readonly works: readonly Work[];
+  readonly site: Site;
+  readonly sheet: WordSheet;
+  readonly base: string;
+}
+
+/** The height of the scale with its distance from the lower edge of the window, in pixels. */
+const SCALE_ROOM = 40;
 
 const colourPage = (state: AppState, slot: number): void => {
   const { page, name, ink } = coloursAt(state, slot);
@@ -42,17 +58,28 @@ const colourPage = (state: AppState, slot: number): void => {
 
 const frontOf = (folios: readonly FolioDraw[]): FolioDraw | undefined => folios.find((f) => Math.abs(f.depth) < 0.5);
 
-/** The text beside the deck ends where the front folio begins, or the opened painting, or the text about her. */
-const roomForText = ({ mode, frame }: AppState): number =>
-  mode === 'work' ? roomsOf(frame).left : mode === 'about' ? backOfFolio(frame).x : deckRoom(frame);
+/** A painting with its ruled lines, wherever it is on its way. */
+const paintingOf = ({ picture }: FolioDraw, aspect: number, frame: Frame): Rect =>
+  framed(picture, (lineOf(frame) * picture.w) / pictureOn(frame.folio, aspect, frame.head).w);
 
-const markMode = (state: AppState, folios: readonly FolioDraw[]): void => {
+const overlap = (a: Rect, b: Rect): boolean =>
+  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+/** The text ends where the painting begins, beside the deck or beside the opened painting with its ruled lines. */
+const roomForText = ({ mode, frame }: AppState, { aspect }: Work): number =>
+  mode === 'work' ? Math.min(roomsOf(frame).left, openedPainting(aspect, frame).x) : deckRoom(frame);
+
+const markWindow = ({ stacked, low }: Frame): void => {
+  toggle(document.documentElement, 'data-stacked', stacked);
+  toggle(document.documentElement, 'data-low', low);
+};
+
+const markMode = (state: AppState, folios: readonly FolioDraw[], work: Work): void => {
   const root = document.documentElement;
   const front = frontOf(folios);
   if (root.dataset['mode'] !== state.mode) root.dataset['mode'] = state.mode;
-  toggle(root, 'data-stacked', state.frame.stacked);
-  toggle(root, 'data-low', state.frame.low);
-  setStyle(root, '--room', `${Math.round(roomForText(state))}px`);
+  markWindow(state.frame);
+  setStyle(root, '--room', `${Math.round(roomForText(state, work))}px`);
   // text would stand on an enlarged painting, so it leaves
   const enlarged = state.view.zoom > 1.02 || state.life.x > 0.1;
   toggle(root, 'data-crowded', Boolean(state.mode === 'work' && enlarged && front && crowdsText(front.picture, state.frame)));
@@ -60,14 +87,18 @@ const markMode = (state: AppState, folios: readonly FolioDraw[]): void => {
   toggle(root, 'data-waiting', state.intro.brush < 0.5);
 };
 
-export const createInterface = (host: HTMLElement, site: Site, base: string, events: InterfaceEvents): Interface => {
+export const createInterface = (
+  host: HTMLElement, { works, site, sheet, base }: Contents, events: InterfaceEvents,
+): Interface => {
   const caption = createCaption();
-  const menu = createMenu(pathOf({ view: 'about' }, base), events.onFilter);
+  const menu = createMenu(filtersFor(works), pathOf({ view: 'about' }, base), events.onFilter);
   const palette = createPalette(events);
   const tools = createTools(events);
   const about = createAbout(site, events.onClose);
   const card = createBankCard(events.onPixelsPerMm);
   const close = button('Close', { class: 'close' });
+  // her name is painted; this lies on top of it while it stands small in the corner
+  const home = make('a', { class: 'home', href: base, 'data-home': true, 'aria-label': `${site.name}, all paintings` });
   const peek = make('p', { class: 'peek', 'aria-hidden': 'true' });
   const bar = make('span', { class: 'bar' });
   const length = make('span');
@@ -79,10 +110,12 @@ export const createInterface = (host: HTMLElement, site: Site, base: string, eve
   host.setAttribute('role', 'region');
   host.setAttribute('aria-label', 'The painting on top');
   host.replaceChildren(
-    ring, caption.node, menu.node, palette.node, tools.node, scale, close, card.node, about.node, peek, live,
+    ring, home, caption.node, menu.node, palette.node, tools.node, scale, close, card.node, about.node, peek, live,
   );
   let saying = 0;
-  let last: readonly [AppState, readonly FolioDraw[]] | null = null;
+  /** The text about her gets the keyboard as soon as it can be seen; a hidden one cannot take it. */
+  let awaited = false;
+  let before: AppState | null = null;
 
   /** Tells a screen reader what lies in front, once the deck has come to rest. */
   const announce = (state: AppState): void => {
@@ -92,25 +125,41 @@ export const createInterface = (host: HTMLElement, site: Site, base: string, eve
   };
 
   const showPeek = (state: AppState, folios: readonly FolioDraw[]): void => {
-    const lift = state.lift;
-    const folio = lift && folios.find((f) => f.slot === lift.slot);
-    const on = Boolean(folio && lift.slot === state.liftSlot && lift.amount > 0.12);
-    toggle(peek, 'data-on', on);
-    if (!folio) return;
+    const folio = folios.find((f) => f.slot === state.liftSlot);
+    const nearer = folio && lowered(folios, state).find((f) => f.slot === folio.slot - 1);
+    toggle(peek, 'data-on', Boolean(nearer && (state.lifts.get(folio.slot) ?? 0) > 0.12));
+    if (!nearer) return;
     setText(peek, state.works[folio.work]!.title);
-    const y = folio.paper.y + state.frame.step * 0.5;
-    setStyle(peek, 'transform', `translate(${(folio.paper.x + folio.paper.w + 18).toFixed(1)}px, ${y.toFixed(1)}px)`);
+    // beside the wider folio in front, at half the height of the strip that shows
+    setStyle(peek, '--beside', `${(nearer.paper.x + nearer.paper.w + 18).toFixed(1)}px`);
+    setStyle(peek, 'transform', `translateY(${((folio.paper.y + nearer.paper.y) / 2).toFixed(1)}px) translateY(-50%)`);
   };
 
+  /** The scale hangs under the painting. Under a very large one it lies on it, at the edge of the window. */
   const showScale = (state: AppState, folios: readonly FolioDraw[]): void => {
-    const size = workInFront(state).size;
+    const { size, aspect } = workInFront(state);
     const folio = frontOf(folios);
     const on = Boolean(size && folio && state.mode === 'work' && state.open.x > 0.9 && !state.lifeSize);
     toggle(scale, 'hidden', !on);
     if (!on || !size || !folio) return;
     const { px, label } = scaleBar(folio.picture.w / size.width);
+    const { y, h } = paintingOf(folio, aspect, state.frame);
+    const lowest = state.frame.vh - SCALE_ROOM;
     setStyle(bar, 'width', `${px.toFixed(1)}px`);
     setText(length, label);
+    setStyle(scale, 'top', `${Math.min(y + h + 2, lowest).toFixed(1)}px`);
+    toggle(scale, 'data-over', y + h > lowest + 4);
+  };
+
+  const showHome = (state: AppState, folios: readonly FolioDraw[], slot: number): void => {
+    const front = frontOf(folios);
+    const place = cornerPlace(sheet, scriptOf(slot), state.frame);
+    const covered = front !== undefined && overlap(place, front.picture);
+    toggle(home, 'hidden', cornerOf(state) < 0.9 || covered);
+    setStyle(home, 'left', `${place.x.toFixed(1)}px`);
+    setStyle(home, 'top', `${place.y.toFixed(1)}px`);
+    setStyle(home, 'width', `${place.w.toFixed(1)}px`);
+    setStyle(home, 'height', `${place.h.toFixed(1)}px`);
   };
 
   const showRing = (folios: readonly FolioDraw[]): void => {
@@ -132,27 +181,48 @@ export const createInterface = (host: HTMLElement, site: Site, base: string, eve
     tools.show(work, state.lifeSize);
   };
 
+  const showAbout = (state: AppState, folios: readonly FolioDraw[]): void => {
+    const { back } = aboutOf(state);
+    const folio = folios.find((f) => f.slot === state.turnedSlot);
+    about.show(back, folio?.picture ?? back, state.turned.x, state.frame);
+    awaited = awaited && state.mode === 'about';
+    if (!awaited || about.node.hidden) return;
+    awaited = false;
+    about.node.focus({ preventScroll: true });
+  };
+
+  const showCard = (state: AppState): void => {
+    const { vw, vh } = state.frame;
+    const real = state.life.x > 0 ? lifeRectOf({ ...state, lifeShift: { x: 0, y: 0 } }, frontWork(state)) : null;
+    card.show(real && bankCardOutline(real, state.pixelsPerMm, vw, vh), state.life.x);
+  };
+
   const show = (state: AppState, folios: readonly FolioDraw[]): void => {
-    const before = last?.[0];
-    last = [state, folios];
     const moving = !groundIsStill(state.ground, state.deck.pos.x);
     const slot = moving ? pageOf(state.ground) : Math.round(state.deck.pos.x);
-    markMode(state, folios);
+    markMode(state, folios, works[workAt(state.sequence, slot)]!);
     colourPage(state, slot);
     showWork(state, slot);
     showPeek(state, folios);
     showScale(state, folios);
+    showHome(state, folios, slot);
     showRing(folios);
-    about.show(backOfFolio(state.frame), state.turned.x, state.frame);
-    const { vw, vh } = state.frame;
-    const real = state.life.x > 0 ? lifeRectOf({ ...state, lifeShift: { x: 0, y: 0 } }, frontWork(state)) : null;
-    card.show(real && bankCardOutline(real, state.pixelsPerMm, vw, vh), state.life.x);
+    showAbout(state, folios);
+    showCard(state);
     if (before && frontWork(before) !== frontWork(state)) announce(state);
+    before = state;
   };
 
   return {
     show,
-    focusOpened: (state) => (state.mode === 'about' ? about.node : close).focus({ preventScroll: true }),
-    refresh: () => last && show(...last),
+    focusOpened: (state) => {
+      awaited = state.mode === 'about';
+      if (awaited) showAbout(state, []);
+      else close.focus({ preventScroll: true });
+    },
+    aboutHeight: (frame) => {
+      markWindow(frame);
+      return about.heightIn(frame);
+    },
   };
 };

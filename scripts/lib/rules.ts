@@ -1,5 +1,5 @@
 /** What content/site.json and content/works/<slug>/work.json have to look like. */
-import type { Box, Colours, Pigment, Point, Site, StandIn, WorkFile } from '../../src/core/types.ts';
+import type { Box, Colours, LetterSpots, Pigment, Point, Site, StandIn, WorkFile } from '../../src/core/types.ts';
 import { both, colour, folderAddress, listOf, matching, numberFrom, oneOf, orNull, record, text, webAddress, yesOrNo } from './checks.ts';
 import type { Check } from './checks.ts';
 import { contrast, isHex } from './colour.ts';
@@ -64,10 +64,10 @@ const workShape = record<WorkFile>(
     ),
     crop: both(listOf(SHARE, 4, 4), sensibleCrop),
     colours: both(record<Colours>({ page: colour, name: colour, ink: colour }), readableInk),
-    letters: record<WorkFile['letters']>({ zoom: numberFrom(2, 14), left: spot, right: spot }),
+    letters: record<LetterSpots>({ zoom: numberFrom(2, 14), left: spot, right: spot }),
     pigments: listOf(record<Pigment>({ name: text, hex: colour }), 3, 6),
   },
-  ['detailOf', 'place', 'medium', 'size', 'note', 'standIn', 'crop'],
+  ['detailOf', 'place', 'medium', 'size', 'note', 'standIn', 'crop', 'colours', 'letters', 'pigments'],
 );
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -114,11 +114,11 @@ function sizeWarnings({ size }: WorkFile, picture: Size): readonly string[] {
 
 /** Things that can be used but are probably not meant. `picture` is the size of the shown part. */
 export function workWarnings(work: WorkFile, picture: Size): readonly string[] {
-  const shown = work.crop ?? [0, 0, 1, 1];
-  const sides = (['left', 'right'] as const).filter((side) => isOutside(work.letters[side], shown));
+  const { crop: shown = [0, 0, 1, 1], letters, pigments = [] } = work;
+  const sides = (['left', 'right'] as const).filter((side) => letters && isOutside(letters[side], shown));
   return [
     ...sides.map((side) => `"letters ${side}" lies outside "crop", so that word shows a part nobody sees in the painting.`),
     ...sizeWarnings(work, picture),
-    ...twice(work.pigments.map(({ name }) => name)).map((name) => `"pigments" has "${name}" more than once.`),
+    ...twice(pigments.map(({ name }) => name)).map((name) => `"pigments" has "${name}" more than once.`),
   ];
 }

@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import * as act from '../../src/app/actions.ts';
+import type { AppState } from '../../src/app/state.ts';
 import { ALL_THERE, looks, NOTHING_COMES, TIME_STEPS, Visitor, WINDOWS } from './app.fixture.ts';
 
 const SMOOTH = TIME_STEPS.filter((ms) => ms < 34);
@@ -56,11 +57,20 @@ test('it is skipped when a work or the text about her was asked for', () => {
   }
 });
 
-test('nobody has to watch it: opening a painting or the text ends it', () => {
-  for (const change of [act.openFront, act.showAbout]) {
+test('nobody has to watch it: opening a painting or the text, or turning the deck, cuts it short', () => {
+  for (const change of [act.openFront, act.showAbout, (s: AppState) => act.step(s, 1, 1200)]) {
     const v = new Visitor({ withIntro: true, supply: () => NOTHING_COMES });
-    v.frames(10).does(change);
+    v.frames(10).does(change).waits(0.55);
     expect(v.scene.field).toBeNull();
     expect(v.settle()).toBeLessThan(4);
+  }
+});
+
+test('it is finished before a painting opens or its folio is turned over', () => {
+  for (const change of [act.openFront, act.showAbout]) {
+    const v = new Visitor({ withIntro: true }).frames(10).does(change);
+    while (v.frame().state.intro.brush < 1) expect([v.state.open.x, v.state.turned.x]).toEqual([0, 0]);
+    v.settle();
+    expect(v.state.open.x + v.state.turned.x).toBe(1);
   }
 });

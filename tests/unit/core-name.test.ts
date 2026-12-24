@@ -1,0 +1,174 @@
+import { describe, expect, it } from 'vitest';
+import {
+  aboutAt, captionRoom, edgeOf, folioAt, frameOf, openedPicture, paintingAt, type Frame,
+} from '../../src/core/layout.ts';
+import type { Rect } from '../../src/core/math.ts';
+import { cornerPlace, halvesFor, nameAt, nameInCorner, placeWords, TUCK, wordsOf } from '../../src/core/name.ts';
+import type { Script } from '../../src/core/types.ts';
+import {
+  allFinite, ASPECTS, failing, FRAMES, LAPTOP, liesIn, overlap, SCRIPTS, SHEET, STACKED, TEXTS, WIDE, windowOf, writtenAround,
+  writtenWords,
+} from './core.fixture.ts';
+
+const FOOT = 128;
+const UPRIGHT = frameOf(390, 844);
+
+type Words = readonly [Rect, Rect];
+
+/** The windows, by name, in which something does not hold for one of the pictures. */
+const wrong = (frames: readonly Frame[], script: Script, holds: (words: Words, f: Frame, aspect: number) => boolean): readonly string[] =>
+  failing(frames, (f) => ASPECTS.every((aspect) => holds(writtenWords(script, f, aspect), f, aspect)));
+
+describe.each(SCRIPTS)('her name beside the deck, in %s', (script) => {
+  it('stays inside every window', () => {
+    expect(wrong(FRAMES, script, (words, f) => allFinite(words) && words.every((w) => liesIn(w, windowOf(f))))).toEqual([]);
+  });
+
+  it('begins and ends where the text does on wide windows', () => {
+    expect(wrong(WIDE, script, ([l, r], { vw }) => l.x >= edgeOf(vw) - 0.001 && r.x + r.w <= vw - edgeOf(vw) + 0.001)).toEqual([]);
+  });
+
+  it('stands on both sides of the painting on wide windows, its inner ends just behind the frame', () => {
+    expect(wrong(WIDE, script, ([l, r], f, aspect) => {
+      const painting = paintingAt(f, aspect);
+      const line = f.folio.w / 360;
+      const [left, right] = wordsOf(script);
+      return Math.abs(l.x + l.w - painting.x - TUCK[left] * line) < 0.001 &&
+        Math.abs(painting.x + painting.w - r.x - TUCK[right] * line) < 0.001;
+    })).toEqual([]);
+  });
+
+  it('never hides more than a small part of a word', () => {
+    expect(wrong(WIDE.filter((f) => f.vw >= 640), script, ([l, r], f) =>
+      [l, r].every((w) => (20 * f.folio.w) / 360 < w.w * 0.22))).toEqual([]);
+  });
+
+  it('never touches the strips of the folios behind, which end at the upper edge of the painting', () => {
+    expect(wrong(WIDE, script, (words, f, aspect) => words.every((w) => w.y > paintingAt(f, aspect).y))).toEqual([]);
+    expect(wrong(STACKED, script, ([above], f) => [1, 2, 3, 4, 5].every((depth) => !overlap(above, folioAt(depth, f))))).toEqual([]);
+  });
+
+  it('stands above the pile and right under the painting on phones', () => {
+    expect(wrong(STACKED, script, ([above, below], f, aspect) => {
+      const painting = paintingAt(f, aspect);
+      const gap = below.y - painting.y - painting.h;
+      return above.y + above.h < painting.y && gap > 0 && gap < 0.03 * f.vh;
+    })).toEqual([]);
+  });
+
+  it('leaves the last 128 pixels of a phone to the text', () => {
+    expect(wrong(STACKED, script, (words, f) => words.every((w) => w.y + w.h <= f.vh - FOOT + 0.001))).toEqual([]);
+  });
+
+  it('leaves the place of the title at the bottom of a wide window', () => {
+    expect(wrong(WIDE, script, (words, f) => words.every((w) => w.y + w.h <= f.vh - captionRoom(f) + 0.001))).toEqual([]);
+  });
+
+  it('is large: a word is at least a third as wide as its place beside the painting', () => {
+    const roomy = WIDE.filter((f) => f.vw < f.vh * 2);
+    expect(wrong(roomy, script, (words, f, aspect) => words.every((w) => w.w >= paintingAt(f, aspect).x / 3))).toEqual([]);
+  });
+});
+
+describe.each(SCRIPTS)('her name in the corner, in %s', (script) => {
+  const cornerOf = (f: Frame): Words => writtenWords(script, f, 1.25, 1);
+
+  it('stands small in the upper left corner, both words whole and apart', () => {
+    expect(failing(FRAMES, (f) => {
+      const [a, b] = cornerOf(f);
+      return [a, b].every((w) => liesIn(w, windowOf(f)) && w.x >= edgeOf(f.vw) - 0.001 && w.y + w.h < f.vh * 0.45) && !overlap(a, b);
+    })).toEqual([]);
+  });
+
+  it('leaves the opened painting and the button on the other side alone', () => {
+    const usual = FRAMES.filter((f) => f.vw >= 640 || f.stacked);
+    expect(failing(usual, (f) => ASPECTS.every((aspect) =>
+      cornerOf(f).every((w) => !overlap(w, openedPicture(aspect, f)) && w.x + w.w < f.vw - 90)))).toEqual([]);
+  });
+
+  it('is still large enough to be read, and to be hit with a finger', () => {
+    expect(failing(FRAMES, (f) => {
+      const [a, b] = cornerOf(f);
+      const [w, h] = [Math.max(a.x + a.w, b.x + b.w) - Math.min(a.x, b.x), Math.max(a.y + a.h, b.y + b.h) - Math.min(a.y, b.y)];
+      return w >= 90 && h >= 22;
+    })).toEqual([]);
+  });
+
+  it('is on its way there and back without its words running into each other', () => {
+    const steps = Array.from({ length: 41 }, (_, i) => i / 40);
+    expect(wrong(FRAMES, script, (_, f, aspect) =>
+      steps.every((corner) => !overlap(...writtenWords(script, f, aspect, corner))))).toEqual([]);
+  });
+
+  it('begins the way where it stands at the deck and ends in the corner', () => {
+    for (const f of [LAPTOP, UPRIGHT]) {
+      expect(placeWords(SHEET, script, f, paintingAt(f, 1.25), 0)).toEqual(nameAt(SHEET, script, f, paintingAt(f, 1.25)));
+      expect(placeWords(SHEET, script, f, paintingAt(f, 1.25), 1)).toEqual(nameInCorner(SHEET, script, f));
+    }
+  });
+});
+
+describe.each(SCRIPTS)('her name around the text about her, in %s', (script) => {
+  const around = (frames: readonly Frame[], holds: (words: Words, back: Rect, f: Frame, crowded: boolean) => boolean): readonly string[] =>
+    failing(frames, (f) => TEXTS.every((text) => {
+      const { back, front, crowded } = aboutAt(f, text);
+      return holds(writtenAround(script, f, front, crowded ? 1 : 0), back, f, crowded);
+    }));
+
+  it('is whole and in sight on every phone', () => {
+    expect(around(STACKED, (words, back, f) => words.every((w) => liesIn(w, windowOf(f)) && !overlap(w, back)))).toEqual([]);
+  });
+
+  it('stays inside a wide window and shows most of both words', () => {
+    expect(around(WIDE, (words, back, f) => words.every((w) => {
+      const hidden = Math.max(0, Math.min(w.x + w.w, back.x + back.w) - Math.max(w.x, back.x));
+      return liesIn(w, windowOf(f)) && hidden < w.w * 0.3;
+    }))).toEqual([]);
+  });
+
+  it('does not touch the text where it stands in the corner', () => {
+    expect(around(WIDE, (words, back, _, crowded) => !crowded || words.every((w) => !overlap(w, back)))).toEqual([]);
+  });
+});
+
+describe('the link on her name in the corner', () => {
+  it('covers both words and is high enough for a finger', () => {
+    for (const script of SCRIPTS) {
+      expect(failing(FRAMES, (f) => {
+        const link = cornerPlace(SHEET, script, f);
+        return link.h >= 44 && nameInCorner(SHEET, script, f).every(({ written }) => liesIn(written, link));
+      })).toEqual([]);
+    }
+  });
+});
+
+describe('the order of the two words', () => {
+  it('follows the direction of reading', () => {
+    expect(wordsOf('latin')).toEqual(['zainab', 'zahra']);
+    expect(wordsOf('urdu')).toEqual(['zahraUrdu', 'zainabUrdu']);
+    const cells = (script: Script, f: Frame) => nameAt(SHEET, script, f, paintingAt(f, 1.25)).map((w) => w.cell);
+    expect(cells('urdu', LAPTOP)).toEqual([SHEET.words.zahraUrdu.cell, SHEET.words.zainabUrdu.cell]);
+    expect(cells('urdu', UPRIGHT)).toEqual([SHEET.words.zainabUrdu.cell, SHEET.words.zahraUrdu.cell]);
+    expect(cells('latin', UPRIGHT)).toEqual([SHEET.words.zainab.cell, SHEET.words.zahra.cell]);
+  });
+
+  it('is kept in the corner, where Urdu runs from right to left as well', () => {
+    const cells = (script: Script, f: Frame) => nameInCorner(SHEET, script, f).map((w) => w.cell);
+    for (const f of [LAPTOP, UPRIGHT]) {
+      for (const script of SCRIPTS) expect(cells(script, f)).toEqual(nameAt(SHEET, script, f, paintingAt(f, 1.25)).map((w) => w.cell));
+      const words = nameInCorner(SHEET, 'urdu', f);
+      const at = (id: 'zainabUrdu' | 'zahraUrdu'): number => words.find((w) => String(w.cell) === String(SHEET.words[id].cell))!.rect.x;
+      expect(at('zainabUrdu')).toBeGreaterThan(at('zahraUrdu'));
+    }
+  });
+
+  it('keeps each word on the same half of its picture on a phone and on a wide window', () => {
+    for (const script of SCRIPTS) {
+      const found = [LAPTOP, UPRIGHT].map((f) => {
+        const halves = halvesFor(script, f);
+        return Object.fromEntries(nameAt(SHEET, script, f, paintingAt(f, 1.25)).map((w, i) => [String(w.cell), halves[i]]));
+      });
+      expect(found[0]).toEqual(found[1]);
+    }
+  });
+});

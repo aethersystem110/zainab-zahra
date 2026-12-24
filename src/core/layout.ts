@@ -1,10 +1,16 @@
 import { clamp, type Rect } from './math.ts';
-import type { Script } from './types.ts';
 
 /** Album folios are one size, whatever picture is mounted on them: width / height. */
 export const FOLIO = 0.76;
 /** How much of the folio the picture may fill. */
-export const MOUNT = { w: 0.86, h: 0.88 } as const;
+export const MOUNT = { w: 0.88, h: 0.9 } as const;
+/**
+ * The share of the folio above the picture. The wide margin lies at the foot,
+ * so the strips of the folios behind show pictures and not only paper.
+ */
+const HEAD = { wide: 0.035, stacked: 0.02 } as const;
+/** The ruled lines reach this many of their units beyond the picture. */
+export const RULED = 7;
 /** Folios fade out behind this depth. */
 export const DEPTH = 5.7;
 /** Width of the menu at the bottom right with its margins, in CSS pixels. */
@@ -19,6 +25,8 @@ export interface Frame {
   readonly low: boolean;
   /** The front folio at rest. */
   readonly folio: Rect;
+  /** The share of a folio's height above its picture. */
+  readonly head: number;
   /** Distance between the top edges of the first two folios. */
   readonly step: number;
   /** Scale for strokes and lines: 1 on a laptop. */
@@ -26,7 +34,7 @@ export interface Frame {
 }
 
 /** Free space at the edges of the window, --edge in app.css. */
-const edgeOf = (vw: number): number => clamp(vw * 0.025, 18, 44);
+export const edgeOf = (vw: number): number => clamp(vw * 0.025, 18, 44);
 
 /** Size of the text in a stacked window, the same as in app.css. */
 const typeOf = (vw: number): number => clamp(8.8 + 0.0145 * vw, 14, 20);
@@ -44,21 +52,36 @@ const openedFootOf = ({ vw, low }: { readonly vw: number; readonly low: boolean 
   return 54 + em * (5.3 + 1.38 * lines + (low ? 1.56 : 0));
 };
 
-/** How a stacked window shares out the height above its foot: word, strips, folio, word. */
-const STACK = { word: 0.148, strips: 0.106, folio: 0.575, lower: 0.128, gap: 0.0215 } as const;
+/**
+ * How a stacked window shares out the height above its foot: word, strips, folio, word.
+ * The second word stands on the empty foot of the folio, so together they are a little more than the whole.
+ */
+const STACK = { word: 0.148, strips: 0.106, folio: 0.615, lower: 0.128, gap: 0.0215 } as const;
+/** The largest picture with its ruled lines ends at this share of a folio in a stacked window. */
+const FILLED = HEAD.stacked + MOUNT.h + (RULED * FOLIO) / 360;
+
+export interface Stack {
+  /** The places of the two words. The second one begins right under the painting. */
+  readonly word: Rect;
+  readonly lower: Rect;
+  readonly folioY: number;
+  readonly h: number;
+  readonly strips: number;
+  readonly gap: number;
+}
 
 /** From top to bottom: a word, the strips of the folios behind, the front folio, a word, the text. */
-const stackOf = (vw: number, vh: number) => {
+export const stackOf = (vw: number, vh: number): Stack => {
   const top = 10 + 0.012 * vh;
   const free = vh - footOf(vw) - top;
   const h = Math.min(STACK.folio * free, (vw * 0.84) / FOLIO);
   // a window that is narrow for its height leaves a rest, which goes around the folio
-  const rest = STACK.folio * free - h;
+  const rest = (STACK.folio * free - h) * FILLED;
+  const gap = STACK.gap * free;
   const word: Rect = { x: 0.06 * vw, y: top, w: 0.88 * vw, h: STACK.word * free + rest * 0.3 };
-  const folioY = word.y + word.h + (STACK.gap + STACK.strips) * free + rest * 0.2;
-  const lowerY = folioY + h + STACK.gap * free * 0.4;
-  const lower: Rect = { x: 0.06 * vw, y: lowerY, w: 0.88 * vw, h: STACK.lower * free + rest * 0.3 };
-  return { word, folioY, h, lower, strips: STACK.strips * free };
+  const folioY = word.y + word.h + gap + STACK.strips * free + rest * 0.2;
+  const lower: Rect = { x: 0.06 * vw, y: folioY + h * FILLED + gap, w: 0.88 * vw, h: STACK.lower * free + rest * 0.3 };
+  return { word, folioY, h, lower, strips: STACK.strips * free, gap };
 };
 
 /** The share of a step count that the visible strips of the rear folios add up to. */
@@ -74,12 +97,13 @@ export const frameOf = (vw: number, vh: number): Frame => {
   if (stacked) {
     const { h, folioY, strips } = stackOf(vw, vh);
     const w = h * FOLIO;
-    return { vw, vh, stacked, low, folio: { x: (vw - w) / 2, y: folioY, w, h }, step: strips / STRIPS, unit };
+    const folio: Rect = { x: (vw - w) / 2, y: folioY, w, h };
+    return { vw, vh, stacked, low, folio, head: HEAD.stacked, step: strips / STRIPS, unit };
   }
   const h = 0.62 * vh;
   const w = h * FOLIO;
-  const folio: Rect = { x: (vw - w) / 2, y: 0.585 * vh - h / 2, w, h };
-  return { vw, vh, stacked, low, folio, step: 0.076 * vh, unit };
+  const folio: Rect = { x: (vw - w) / 2, y: 0.595 * vh - h / 2, w, h };
+  return { vw, vh, stacked, low, folio, head: HEAD.wide, step: 0.085 * vh, unit };
 };
 
 /**
@@ -102,14 +126,33 @@ export const folioAt = (depth: number, frame: Frame, spread = 1): Rect => {
   return { x: folio.x + (folio.w - w) / 2, y, w, h: folio.h * scale };
 };
 
+/** How far a folio behind can come up before it touches the word above the pile or the edge of the window. */
+export const headroomOf = (depth: number, frame: Frame): number => {
+  const { vw, vh, stacked } = frame;
+  const word = stacked ? stackOf(vw, vh).word : null;
+  return Math.max(0, folioAt(depth, frame).y - (word ? word.y + word.h : 0) - 4);
+};
+
 export const fadeAt = (depth: number): number => clamp((DEPTH - depth) / 0.7, 0, 1);
 
-/** The picture, true to its proportions, in the middle of its folio. aspect = height / width. */
-export const pictureOn = (folio: Rect, aspect: number): Rect => {
+/** The picture, true to its proportions, mounted high on its folio. aspect = height / width. */
+export const pictureOn = (folio: Rect, aspect: number, head: number = HEAD.wide): Rect => {
   const w = Math.min(folio.w * MOUNT.w, (folio.h * MOUNT.h) / aspect);
-  const h = w * aspect;
-  return { x: folio.x + (folio.w - w) / 2, y: folio.y + (folio.h - h) / 2, w, h };
+  return { x: folio.x + (folio.w - w) / 2, y: folio.y + folio.h * head, w, h: w * aspect };
 };
+
+/** Unit of the ruled lines around a picture on its folio, in CSS pixels. */
+export const lineOf = ({ folio }: Pick<Frame, 'folio'>): number => folio.w / 360;
+
+/** A picture together with its ruled lines. */
+export const framed = ({ x, y, w, h }: Rect, line: number): Rect => {
+  const by = RULED * line;
+  return { x: x - by, y: y - by, w: w + 2 * by, h: h + 2 * by };
+};
+
+/** The painting in front with its ruled lines, as it lies there when nothing moves. */
+export const paintingAt = (frame: Frame, aspect: number): Rect =>
+  framed(pictureOn(frame.folio, aspect, frame.head), lineOf(frame));
 
 /** What an opened picture leaves free: on the left for the text, on the right for the colours and buttons. */
 export const roomsOf = ({ vw, stacked, low }: Frame): { readonly left: number; readonly right: number } => {
@@ -139,63 +182,58 @@ export const openedPicture = (aspect: number, frame: Frame): Rect => {
   return { x: Math.max((vw - w) / 2, left), y: margin + (maxH - h) / 2, w, h };
 };
 
-/** The back of the folio, where the text about her stands. */
-export const backOfFolio = (frame: Frame): Rect => {
-  const { vw, vh, stacked, folio } = frame;
-  if (stacked) {
-    const w = Math.min(vw - 32, 620);
-    const y = stackOf(vw, vh).word.h + 0.035 * vh + 14;
-    return { x: (vw - w) / 2, y, w, h: vh - y - 64 };
-  }
-  // a little wider than the folio, up to where her name begins
-  const w = clamp(folio.w + (vw - folio.w) * 0.016, 330, 620);
-  const h = Math.min(vh * 0.88, 860);
-  // in a small window it makes room for the menu, on its right or, where that is too narrow, below
-  const beside = vw - w - MENU;
-  if (beside < 12) return { x: 12, y: 12, w, h: vh - 60 };
-  return { x: Math.min((vw - w) / 2, beside), y: (vh - h) / 2, w, h };
+/** An opened painting with its ruled lines, which have grown with it. */
+export const openedPainting = (aspect: number, frame: Frame): Rect => {
+  const opened = openedPicture(aspect, frame);
+  return framed(opened, (lineOf(frame) * opened.w) / pictureOn(frame.folio, aspect, frame.head).w);
 };
 
-/** In a small window the text about her needs the place where her name stands. */
-export const aboutCoversName = (frame: Frame): boolean =>
-  !frame.stacked && backOfFolio(frame).x < frame.folio.x * 0.965;
+/** Room for her name in the corner of a stacked window and, at the lower edge, for the menu. */
+const [CORNER, FOOT] = [62, 64] as const;
 
-export interface WordShape {
-  readonly cell: readonly [number, number];
-  /** Extent of the written word as a share of its cell. */
-  readonly width: number;
-  readonly height: number;
-  readonly ascent: number;
-  readonly descent: number;
-  /** Type size as a share of the cell's width. */
-  readonly em: number;
-}
-export type WordId = 'zainab' | 'zahra' | 'zainabUrdu' | 'zahraUrdu';
-export interface WordSheet {
-  readonly cell: { readonly w: number; readonly h: number; readonly spread: number };
-  readonly words: Readonly<Record<WordId, WordShape>>;
+/** How wide the text about her is: as wide as a folio, as long as that leaves enough letters in a line. */
+export const backWidth = ({ vw, stacked, folio }: Frame): number =>
+  stacked ? Math.min(vw - 32, 620) : clamp(folio.w, 330, 620);
+
+/** Where the text about her stands. */
+export interface AboutPlace {
+  /** The back of the folio, as high as the text or as the window allows. */
+  readonly back: Rect;
+  /** What her name stands around. */
+  readonly front: Rect;
+  /** True where the text leaves no room for her large name, which then goes to the corner. */
+  readonly crowded: boolean;
 }
 
-export interface PlacedWord {
-  readonly cell: readonly [number, number];
-  /** The word's whole cell on the screen. */
-  readonly rect: Rect;
-}
+/** The text fills the space between the menu and her name, which stands in the corner or above and below it. */
+const aboutStacked = (frame: Frame, text: number): AboutPlace => {
+  const { vw, vh } = frame;
+  const { word, lower, gap } = stackOf(vw, vh);
+  const [from, to] = [word.y + word.h + gap, vh - FOOT - lower.h - gap];
+  const crowded = text > to - from;
+  const [top, room] = crowded ? [CORNER, vh - CORNER - FOOT] : [from, to - from];
+  const w = backWidth(frame);
+  const h = Math.min(text, room);
+  const back: Rect = { x: (vw - w) / 2, y: top + (room - h) / 2, w, h };
+  return { back, front: { ...back, y: top, h: room }, crowded };
+};
 
-/** Urdu runs from right to left, so Zainab stands on the right of the painting. */
-export const wordsOf = (script: Script): readonly [WordId, WordId] =>
-  script === 'latin' ? ['zainab', 'zahra'] : ['zahraUrdu', 'zainabUrdu'];
+/** The most her small name takes in the corner of a wide window. */
+export const cornerWidth = (vw: number): number => clamp(vw * 0.15, 120, 260);
 
-/** Size of the written word at a type size of 1. */
-const extent = (s: WordShape, sheet: WordSheet): { w: number; h: number } => ({
-  w: s.width / s.em,
-  h: (s.height * sheet.cell.h) / sheet.cell.w / s.em,
-});
-
-const placed = (s: WordShape, sheet: WordSheet, cx: number, cy: number, em: number): PlacedWord => {
-  const w = em / s.em;
-  const h = (w * sheet.cell.h) / sheet.cell.w;
-  return { cell: s.cell, rect: { x: cx - w / 2, y: cy - h / 2, w, h } };
+/** text: the height it takes at `backWidth`. */
+export const aboutAt = (frame: Frame, text: number): AboutPlace => {
+  const { vw, vh, stacked, folio } = frame;
+  if (stacked) return aboutStacked(frame, text);
+  const w = backWidth(frame);
+  // in a small window it makes room for the menu: on its right or, where her name then has no corner, below
+  const beside = vw - w - MENU;
+  const under = beside < edgeOf(vw) + cornerWidth(vw) + 12;
+  const [top, bottom] = under ? [12, 48] : [0.06 * vh, 0.06 * vh];
+  const h = Math.min(text, vh - top - bottom);
+  const x = under ? vw - w - 12 : Math.min((vw - w) / 2, beside);
+  const back: Rect = { x, y: top + (vh - top - bottom - h) / 2, w, h };
+  return { back, front: back, crowded: Math.min(x, vw - x - w) < folio.x * 0.9 };
 };
 
 /** Where the text beside the deck ends: before the folio that comes next, if one can see it already. */
@@ -216,55 +254,3 @@ export const captionRoom = (frame: Frame): number => {
   const inText = Math.ceil(290 / width) + Math.ceil(345 / width);
   return below + title * (1.04 * inTitle + 0.32) + 22.1 * inText;
 };
-
-const beside = (sheet: WordSheet, script: Script, frame: Frame): readonly [PlacedWord, PlacedWord] => {
-  const { vw, vh, folio } = frame;
-  const [l, r] = wordsOf(script).map((id) => sheet.words[id]) as [WordShape, WordShape];
-  const gap = (vw - folio.w) / 2;
-  const urdu = script === 'urdu';
-  const tallest = Math.max(extent(l, sheet).h, extent(r, sheet).h);
-  const widest = Math.max(extent(l, sheet).w, extent(r, sheet).w);
-  const floor = vh - captionRoom(frame);
-  const em = Math.min(
-    (gap * (urdu ? 0.93 : 0.9)) / widest,
-    Math.min(vh * (urdu ? 0.62 : 0.4), floor - 0.03 * vh) / tallest,
-  );
-  const middle = folio.y + folio.h / 2 - (urdu ? 0.03 : 0.02) * vh;
-  // Latin words share a baseline; Urdu words are balanced around the same height.
-  const y = (s: WordShape): number => (urdu ? middle : middle + (l.ascent - s.ascent + s.descent) * em * 0.5);
-  // in a low window they move up, out of the way of the title
-  const lowest = Math.max(...[l, r].map((s) => y(s) + (extent(s, sheet).h * em) / 2));
-  const up = Math.max(0, lowest - floor);
-  return [
-    placed(l, sheet, gap / 2 + (urdu ? gap * 0.02 : 0), y(l) - up, em),
-    placed(r, sheet, vw - gap / 2, y(r) - up, em),
-  ];
-};
-
-const aboveAndBelow = (sheet: WordSheet, script: Script, frame: Frame): readonly [PlacedWord, PlacedWord] => {
-  const { word, lower } = stackOf(frame.vw, frame.vh);
-  const [first, second] = script === 'urdu' ? (['zainabUrdu', 'zahraUrdu'] as const) : (['zainab', 'zahra'] as const);
-  const fit = (s: WordShape, room: Rect): number =>
-    Math.min(room.w / extent(s, sheet).w, room.h / extent(s, sheet).h);
-  const [a, b] = [sheet.words[first], sheet.words[second]];
-  // Latin words share one size. The Urdu ones are drawn as large as each place allows.
-  const emA = fit(a, word);
-  const emB = script === 'latin' ? Math.min(emA, fit(b, lower)) : fit(b, lower);
-  return [
-    placed(a, sheet, frame.vw / 2, word.y + word.h / 2, emA),
-    placed(b, sheet, frame.vw / 2, lower.y + lower.h / 2, emB),
-  ];
-};
-
-/** Her name, one word on each side of the folio, or one above and one below it. */
-export const placeWords = (
-  sheet: WordSheet,
-  script: Script,
-  frame: Frame,
-): readonly [PlacedWord, PlacedWord] =>
-  frame.stacked ? aboveAndBelow(sheet, script, frame) : beside(sheet, script, frame);
-
-/** Which half of letters.webp fills the first and the second placed word: 0 = left, 1 = right. */
-export const halvesFor = (script: Script, frame: Frame): readonly [number, number] =>
-  frame.stacked && script === 'urdu' ? [1, 0] : [0, 1];
-

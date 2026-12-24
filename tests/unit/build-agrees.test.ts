@@ -6,7 +6,7 @@ import { ogLayout, scriptAt } from '../../scripts/lib/og-layout.ts';
 import { readWords } from '../../scripts/lib/words.ts';
 import { contrast, parseHex } from '../../src/core/colour.ts';
 import { scriptOf } from '../../src/core/compose.ts';
-import { wordsOf } from '../../src/core/layout.ts';
+import { wordsOf } from '../../src/core/name.ts';
 
 it('Latin and Urdu take turns in the same order', () => {
   expect([0, 1, 2, 13].map(scriptAt)).toEqual([0, 1, 2, 13].map(scriptOf));
