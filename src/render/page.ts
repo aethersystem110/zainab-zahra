@@ -31,7 +31,7 @@ const setPage = (kit: Kit, frame: Frame, index: 0 | 1, page: PageDraw, lens: Sce
   gl.uniform2fv(at('cell'), placed.flatMap(({ cell }) => [...cell]));
   gl.uniform4fv(at('spot'), halves.flatMap((half, i) =>
     [spots[half]!.u, spots[half]!.v, half, placed[i]!.written.w * (half - 0.5)]));
-  gl.uniform4f(at('span'), work.letters.left.w, work.letters.left.h, across, letters ? 1 : 0);
+  gl.uniform4f(at('span'), work.letters.left.w, work.letters.left.h, across, letters ? page.filled : 0);
   gl.uniform4f(at('lens'), lens?.u ?? 0, lens?.v ?? 0, work.aspect, lens?.amount ?? 0);
   gl.uniform1f(at('line'), frame.unit * clamp(size, 0.6, 1));
   bind(gl, index === 0 ? UNIT.uLetters0 : UNIT.uLetters1, letters ?? kit.blank);
@@ -75,6 +75,7 @@ export const drawPage = (kit: Kit, scene: SceneDraw, surface: Surface): void => 
   gl.uniform1f(at['uDpr']!, surface.w / scene.frame.vw);
   gl.uniform1f(at['uF']!, scene.to ? scene.f : -1);
   gl.uniform1f(at['uIntro']!, scene.field ? 1 : 0);
+  gl.uniform1f(at['uWritten']!, scene.written);
   gl.uniform2f(at['uSheet']!, sheet.cell.w, sheet.cell.spread);
   setPage(kit, scene.frame, 0, scene.from, scene.lens);
   if (scene.to) {

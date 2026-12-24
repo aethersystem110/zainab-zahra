@@ -39,6 +39,7 @@ uniform sampler2D uTex, uFlow, uFull, uWords;
 uniform vec4 uPaper, uPicture;             // left, top, right, bottom, relative to the quad's centre
 uniform vec3 uPage, uName, uInk;
 uniform float uPaperAlpha, uAlpha, uAspect, uLine, uDetail, uFullShare, uBack, uLoose;
+uniform float uCome;                       // how much of it has been painted on the page
 uniform vec4 uOnly;                        // OKLab of the one colour to keep, amount
 uniform vec4 uAir;                         // the colour a racing folio takes, amount
 uniform vec2 uCut;                         // upper edge of the folio in front: its height at x = 0, its slope
@@ -73,6 +74,18 @@ vec3 paint(vec2 uv, vec2 dx, vec2 dy) {
   c = dabs(uTex, uFlow, uv, px, uAspect, 6. * exp2(coarse), 20. + coarse, 1., c);
   if (base >= 1.) c = dabs(uTex, uFlow, uv, px, uAspect, 6. * exp2(base), 20. + base, base < 4. ? share : 1., c);
   return mix(c, photo, smoothstep(4., 5., level));
+}
+// one dab after the other lands on the page
+float landed(vec2 uv, float px) {
+  float cover = smoothstep(.85, 1., uCome);
+  dabs(uTex, uFlow, uv, px, uAspect, 12., 21., uCome, vec3(0), cover);
+  return cover;
+}
+// but first the lines are ruled around their place, every side from one corner to the next
+float ruled(vec2 p, vec4 r) {
+  vec2 d = max(r.xy - p, p - r.zw), t = (p - r.xy) / (r.zw - r.xy);
+  float way = d.y > d.x ? (t.y < .5 ? t.x : 1. - t.x) : (t.x > .5 ? t.y : 1. - t.y);
+  return step(way, uCome * 2.6);
 }
 // her name in dust script inside the ruled line, readable only when the painting is enlarged
 float dust(vec2 p, vec4 r, float band, float across, float px) {
@@ -115,5 +128,6 @@ void main() {
   col *= 1. + clamp(vShade, -.3, .3) * mix(1., uLoose, margin) * (1. - uAir.w);
   col = mix(col, uAir.rgb, uAir.w);
   float alpha = uAlpha * cover;
+  if (uCome < 1.) alpha *= dp <= 0. ? landed(clamp(at, 0., 1.), length(dx) + length(dy) * .5) : ruled(vP, uPicture);
   o = vec4(col * alpha, alpha);
 }`;

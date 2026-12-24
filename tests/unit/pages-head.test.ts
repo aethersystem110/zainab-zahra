@@ -2,6 +2,7 @@ import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { fontPreloads, headStart, headTags } from '../../plugins/head.ts';
 import { pagesOf, type Page, type PageData } from '../../plugins/page-list.ts';
+import { cardsFor } from '../../src/core/cards.ts';
 import { detail, hers, site, standIn } from './pages.fixture.ts';
 
 const data: PageData = { site, base: '/zainab-zahra/', works: [standIn, detail, hers] };
@@ -18,11 +19,13 @@ const head = (file: string, changes: Partial<PageData> = {}): string => {
 };
 
 /** Runs the script that begins the downloads and says what it has asked for, in its order. */
-const begun = (file: string, { live = true, atOnce = [] as readonly string[] } = {}) => {
+const begun = (file: string, { live = true, atOnce = [] as readonly string[], screen = [2560, 1440, 1] as readonly [number, number, number] } = {}) => {
   const script = /^<script>(.*)<\/script>$/.exec(headStart(pageIn(file, data), data, atOnce))?.[1] ?? '';
   const asked: (readonly [string, unknown])[] = [];
   const page = {
     window: {} as { early?: ReadonlyMap<string, unknown> },
+    screen: { width: screen[0], height: screen[1] },
+    devicePixelRatio: screen[2],
     document: { documentElement: { classList: { contains: (name: string) => live && name === 'live' } } },
     fetch: (...call: [string, unknown]) => { asked.push(call); return `answer to ${call[0]}`; },
   };
@@ -102,6 +105,14 @@ describe('what is loaded early', () => {
     const addresses = ['words.webp', 'art/tiger-hunt/card.webp', 'art/tiger-hunt/letters.webp'].map((file) => `/zainab-zahra/${file}`);
     expect(asked.map(([address]) => address)).toEqual(addresses);
     expect([...(early ?? [])]).toEqual(addresses.map((address) => [address, `answer to ${address}`]));
+  });
+
+  it('is the card that the script will use on the same screen', () => {
+    for (const screen of [[390, 844, 3], [1366, 768, 1], [1920, 1080, 1], [820, 1180, 2], [1440, 900, 2], [650, 900, 2]] as const) {
+      const [width, height, ratio] = screen;
+      const [used] = cardsFor([standIn], Math.min(width, height) * ratio);
+      expect(begun('index.html', { screen }).asked[0]![0]).toBe(`/zainab-zahra/${used!.files.card}`);
+    }
   });
 
   it('lets the script and the style sheet go first', () => {

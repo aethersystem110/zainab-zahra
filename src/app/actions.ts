@@ -1,15 +1,16 @@
 import { inkFor, parseHex, toHex } from '../core/colour.ts';
-import { drag, goTo, hold, release, restOf, turn } from '../core/deck.ts';
-import { openedPicture, type Frame } from '../core/layout.ts';
+import { deckIsStill, drag, goTo, hold, release, restOf, turn } from '../core/deck.ts';
+import { openedPicture, wayOut, type Frame } from '../core/layout.ts';
 import { clamp } from '../core/math.ts';
 import { pushed, type Push } from '../core/push.ts';
-import { refilter, slotOf, workAt } from '../core/sequence.ts';
+import { slotOf, workAt } from '../core/sequence.ts';
 import type { Colours, Work } from '../core/types.ts';
-import { FIT, maxZoom, panBy, zoomAt, type Bounds } from '../core/zoom.ts';
+import { AIR, carriedOver, FIT, maxZoom, panBy, zoomAt, type Bounds } from '../core/zoom.ts';
 import { EMPTY_TRAIL } from '../render/trail.ts';
+import { exchanged } from './exchange.ts';
 import { wishedAt } from './page.ts';
 import { lifeRectOf } from './scene.ts';
-import { setOf, type AppState, type Filter } from './state.ts';
+import { NO_WAY, setOf, type AppState, type Filter, type Way } from './state.ts';
 
 export const frontSlot = (state: AppState): number => restOf(state.deck);
 export const frontWork = (state: AppState): number => workAt(state.sequence, frontSlot(state));
@@ -26,15 +27,15 @@ const deckListens = (state: AppState, samePush = false): boolean => {
   return state.mode === 'work' ? state.open.x > 0.8 : state.open.x < back;
 };
 
-const CENTRED = { x: 0, y: 0 } as const;
-
 /** What belongs to one painting only is put away before the next one comes. */
 const putAway = (state: AppState): AppState => ({
   ...state,
   away: 0,
+  gripped: false,
+  glide: NO_WAY,
   viewTarget: FIT,
   lifeSize: false,
-  lifeShift: CENTRED,
+  lifeShift: NO_WAY,
   onlyHex: null,
   lensOn: false,
   liftSlot: null,
@@ -44,16 +45,26 @@ const putAway = (state: AppState): AppState => ({
 /** Real size stays on from one painting to the next, so that they can be compared. */
 export const step = (state: AppState, folios: number, now: number, samePush = false): AppState => {
   if (!deckListens(state, samePush)) return state;
-  const next = { ...putAway(state), deck: turn(state.deck, folios, now) };
+  const ready = exchanged(state);
+  const next = { ...putAway(ready), deck: turn(ready.deck, folios, now) };
   return { ...next, lifeSize: state.lifeSize && Boolean(workInFront(next).size) };
 };
 
 /** One step of a push on a trackpad. */
-export const scroll = (state: AppState, push: Push, now: number): AppState =>
-  push.phase === 'echo' || !deckListens(state) ? state : { ...putAway(state), deck: pushed(state.deck, push, now) };
+export const scroll = (state: AppState, push: Push, now: number): AppState => {
+  if (push.phase === 'echo' || !deckListens(state)) return state;
+  const ready = exchanged(state);
+  return { ...putAway(ready), deck: pushed(ready.deck, push, now) };
+};
 
-export const grab = (state: AppState, now: number): AppState =>
-  deckListens(state) ? { ...putAway(state), deck: hold(state.deck, now) } : state;
+/** A hand takes the deck, to turn it up and down or sideways. */
+export const grab = (state: AppState, now: number, sideways = false): AppState => {
+  if (!deckListens(state)) return state;
+  const ready = exchanged(state);
+  // at rest nobody sees where the last folio went, so the next one can go another way at once
+  const aside = deckIsStill(ready.deck) ? Number(sideways) : ready.aside;
+  return { ...putAway(ready), sideways, aside, deck: hold(ready.deck, now) };
+};
 
 export const pull = (state: AppState, target: number, now: number): AppState =>
   state.deck.held ? { ...state, deck: drag(state.deck, target, now) } : state;
@@ -61,8 +72,13 @@ export const pull = (state: AppState, target: number, now: number): AppState =>
 export const letGo = (state: AppState, speed: number, now: number): AppState =>
   state.deck.held ? { ...state, deck: release(state.deck, speed, now) } : state;
 
-/** The finger's way for one folio, so that the front folio sticks to it. */
-export const dragLength = (frame: Frame): number => 0.88 * (frame.vh - frame.folio.y);
+/** The way of the hand for one folio, so that what lies in front sticks to it. */
+export const dragLength = (state: AppState, sideways: boolean): number => {
+  const { frame, mode } = state;
+  if (!sideways) return 0.88 * (frame.vh - frame.folio.y);
+  if (mode === 'work') return wayOut(boundsOf(state).rect);
+  return frame.stacked ? wayOut(frame.folio) : frame.vw * 0.62;
+};
 
 export const bringForward = (state: AppState, slot: number): AppState =>
   deckListens(state) ? { ...putAway(state), deck: goTo(state.deck, slot) } : state;
@@ -92,9 +108,8 @@ export const goToWork = (state: AppState, work: number): AppState => {
   if (frontWork(state) === work) return state;
   const here = frontSlot(state);
   const known = slotOf(state.sequence, work, here);
-  const sequence = known === null ? refilter(state.sequence, setOf(state.works, 'all'), here).seq : state.sequence;
-  const deck = goTo(state.deck, known ?? slotOf(sequence, work, here) ?? here);
-  return { ...putAway(state), nextFilter: null, filter: known === null ? 'all' : state.filter, sequence, deck };
+  const ready = known === null ? exchanged({ ...state, nextFilter: 'all' }) : { ...state, nextFilter: null };
+  return { ...putAway(ready), deck: goTo(state.deck, known ?? slotOf(ready.sequence, work, here) ?? here) };
 };
 
 export const pickFilter = (state: AppState, filter: Filter): AppState => {
@@ -109,7 +124,8 @@ export const boundsOf = (state: AppState): Bounds => {
   return { rect, vw: state.frame.vw, vh: state.frame.vh, max: maxZoom(work.fullPixels[0], rect.w) };
 };
 
-const canZoom = (state: AppState): boolean => state.mode === 'work' && state.open.x > 0.8 && !state.lifeSize;
+const canZoom = (state: AppState): boolean =>
+  state.mode === 'work' && !state.lifeSize && (state.open.x > 0.8 || state.away > 0);
 
 /** Closer or farther. A whole painting that is pushed away far enough goes back to its folio. */
 export const zoom = (state: AppState, factor: number, x: number, y: number): AppState => {
@@ -121,14 +137,37 @@ export const zoom = (state: AppState, factor: number, x: number, y: number): App
   return { ...state, away: 0, onlyHex: null, viewTarget: zoomAt(state.viewTarget, factor, x, y, boundsOf(state)) };
 };
 
-export const showWhole = (state: AppState): AppState => ({ ...state, viewTarget: FIT, lifeSize: false });
+/** Two fingers that come together push a whole painting this much, and this much is enough to put it back. */
+const [SQUEEZE, ENOUGH] = [1.6, 0.5] as const;
+
+/** Two fingers spread or come together. As long as they hold a whole painting it stays as far away as they have it. */
+export const pinch = (state: AppState, factor: number, x: number, y: number): AppState => {
+  if (!canZoom(state)) return state;
+  const whole = state.viewTarget.zoom <= 1.0001 && (factor < 1 || state.away > 0);
+  if (!whole) return zoom(state, factor, x, y);
+  const away = state.away - Math.log(factor) * SQUEEZE;
+  return away >= 1 ? close(state) : { ...state, away: Math.max(0, away), gripped: true };
+};
+
+/** One finger pulls a whole painting up or down out of its place. */
+export const pullOut = (state: AppState, x: number, y: number): AppState =>
+  canZoom(state) ? { ...state, pulled: { x, y }, away: Math.min(0.98, Math.abs(y) / (0.42 * state.frame.vh)), gripped: true } : state;
+
+/** The hand lets go of it: thrown or far enough away it goes back to its folio, otherwise it springs back. */
+export const drop = (state: AppState, thrown = false): AppState => {
+  if (!state.gripped) return state;
+  const enough = state.pulled === NO_WAY ? state.away > ENOUGH : Math.abs(state.pulled.y) > 0.12 * state.frame.vh;
+  return thrown || enough ? close(state) : { ...state, gripped: false };
+};
+
+export const showWhole = (state: AppState): AppState => ({ ...state, viewTarget: FIT, glide: NO_WAY, lifeSize: false });
 
 /** Room to push a painting that is larger than the window, and none when it fits. */
-const slack = (size: number, room: number): number => Math.max(0, (size - room) / 2 + (size > room ? 24 : 0));
+const slack = (size: number, room: number): number => (size > room ? (size - room) / 2 + AIR * room : 0);
 
 const shiftLifeSize = (state: AppState, dx: number, dy: number): AppState => {
   const { vw, vh } = state.frame;
-  const rect = lifeRectOf({ ...state, lifeShift: CENTRED }, frontWork(state));
+  const rect = lifeRectOf({ ...state, lifeShift: NO_WAY }, frontWork(state));
   if (!rect) return state;
   const [sx, sy] = [slack(rect.w, vw), slack(rect.h, vh)];
   const lifeShift = {
@@ -155,6 +194,10 @@ export const pan = (state: AppState, dx: number, dy: number): AppState => {
   return { ...state, viewTarget, view: still ? viewTarget : state.view };
 };
 
+/** What was thrown goes on by itself for a while, see tickGlide. A hand that touches it stops it. */
+export const throwOn = (state: AppState, glide: Way): AppState => (canPan(state) && !state.calm ? { ...state, glide } : state);
+export const stopIt = (state: AppState): AppState => (state.glide === NO_WAY ? state : { ...state, glide: NO_WAY });
+
 /** Everything but one colour steps back into the page. Of the page's own colour nothing would be left to see. */
 export const isolate = (state: AppState, hex: string | null): AppState => {
   const onlyHex = hex === state.tint?.colours.page ? null : hex;
@@ -173,7 +216,8 @@ export const paintPage = (state: AppState, hex: string | null): AppState => {
 export const setLifeSize = (state: AppState, on: boolean): AppState => ({
   ...state,
   lifeSize: on && Boolean(workInFront(state).size),
-  lifeShift: CENTRED,
+  lifeShift: NO_WAY,
+  glide: NO_WAY,
   viewTarget: FIT,
   onlyHex: null,
 });
@@ -181,5 +225,7 @@ export const setLifeSize = (state: AppState, on: boolean): AppState => ({
 export const calibrate = (state: AppState, pixelsPerMm: number): AppState =>
   shiftLifeSize({ ...state, pixelsPerMm }, 0, 0);
 
-export const resize = (state: AppState, frame: Frame): AppState =>
-  shiftLifeSize({ ...state, frame, view: FIT, viewTarget: FIT, trail: EMPTY_TRAIL }, 0, 0);
+export const resize = (state: AppState, frame: Frame): AppState => {
+  const view = carriedOver(state.viewTarget, boundsOf(state), boundsOf({ ...state, frame }));
+  return shiftLifeSize({ ...state, frame, view, viewTarget: view, glide: NO_WAY, trail: EMPTY_TRAIL }, 0, 0);
+};

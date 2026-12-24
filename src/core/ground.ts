@@ -39,5 +39,21 @@ export const tickGround = (ground: Ground, pos: number, target: number, dt: numb
 export const groundIsStill = (ground: Ground, pos: number): boolean =>
   (ground.f <= 0 && ground.from === pos) || (ground.f >= 1 && ground.to === pos);
 
-/** The page that owns the text colour right now. */
-export const pageOf = (ground: Ground): number => (ground.f >= 0.5 ? ground.to : ground.from);
+/**
+ * How the strokes of a new page are thrown. The farther a place lies from the painting, the later they start there:
+ * at `reach`, a share of the window's diagonal, after `spread` of the whole change. Beside each other they start up to
+ * `scatter` apart, and each one takes `landing`. All this is squeezed into the first `done` of the movement it belongs
+ * to, so that no slivers linger.
+ */
+export const FLOOD = { reach: 0.46, spread: 0.6, scatter: 0.13, landing: 0.17, done: 0.86 } as const;
+
+/** At this share of the change a place that lies `beyond` the painting is covered by the strokes. */
+export const coveredAt = (beyond: number, diagonal: number): number =>
+  FLOOD.spread * clamp(beyond / (diagonal * FLOOD.reach), 0, 1) + (FLOOD.scatter + FLOOD.landing) / 2;
+
+/** The slots whose pages can be seen on the ground. */
+export const seenOf = ({ from, to, f }: Ground): readonly number[] =>
+  f <= 0 ? [from] : f >= FLOOD.done ? [to] : [from, to];
+
+/** The page a place belongs to that is covered at this share of the change. */
+export const pageOf = (ground: Ground, when = 0.5): number => (ground.f >= when ? ground.to : ground.from);

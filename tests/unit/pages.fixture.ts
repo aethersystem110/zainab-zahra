@@ -4,6 +4,7 @@ import type { Manifest, Site, Work } from '../../src/core/types.ts';
 
 const files = (slug: string): Work['files'] => ({
   card: `art/${slug}/card.webp`,
+  small: `art/${slug}/small.webp`,
   letters: `art/${slug}/letters.webp`,
   full: `art/${slug}/full.webp`,
   og: `art/${slug}/og.jpg`,
@@ -34,6 +35,7 @@ export const standIn: Work = {
   aspect: 254 / 310,
   files: files('tiger-hunt'),
   cardPixels: [1200, 983],
+  smallPixels: [600, 900],
   fullPixels: [3400, 2786],
   letters,
   seed: 'AAAA',
@@ -59,6 +61,7 @@ export const detail: Work = {
   aspect: 1.5,
   files: files('dark-water'),
   cardPixels: [800, 1200],
+  smallPixels: [600, 900],
   fullPixels: [2000, 3000],
 };
 
@@ -76,6 +79,7 @@ export const hers: Work = {
   aspect: 1.5,
   files: files('night-garden'),
   cardPixels: [800, 1200],
+  smallPixels: [600, 900],
   fullPixels: [2000, 3000],
   letters,
   seed: 'AAAA',

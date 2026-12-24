@@ -1,5 +1,6 @@
 import type { FolioDraw } from '../core/compose.ts';
 import type { Stage } from '../render/stage.ts';
+import type { Part } from '../render/store.ts';
 import { introQuality, startPace, tickPace } from './pace.ts';
 import { foliosOf, sceneOf } from './scene.ts';
 import type { AppState } from './state.ts';
@@ -24,14 +25,9 @@ type OnFrame = (state: AppState, folios: readonly FolioDraw[]) => void;
 
 const pixels = (): number => innerWidth * innerHeight * devicePixelRatio ** 2;
 
-const supplyFrom = (stage: Stage, state: AppState): Supply => {
-  const has = (work: number): boolean => stage.store.get(work, 'card') !== null;
-  const front = wishesOf(state)[0]!.work;
-  return {
-    has,
-    hasScan: (work) => stage.store.get(work, 'full') !== null,
-    readyToStart: stage.hasWords() && has(front) && stage.store.get(front, 'letters') !== null,
-  };
+const supplyFrom = ({ store, hasWords }: Stage): Supply => {
+  const has = (part: Part) => (work: number): boolean => store.get(work, part) !== null;
+  return { has: has('card'), hasScan: has('full'), hasLetters: has('letters'), hasWords: hasWords() };
 };
 
 /** The one place that holds the state, and the loop that runs only while something changes. */
@@ -54,7 +50,7 @@ export const createMachine = (start: AppState, onFrame: OnFrame): Machine => {
     const ms = last ? now - last : 16.7;
     last = now;
     const uploading = stage.store.pump();
-    state = tick(state, supplyFrom(stage, state), now, ms / 1000);
+    state = tick(state, supplyFrom(stage), now, ms / 1000);
     folios = foliosOf(state);
     stage.store.want(wishesOf(state));
     const still = !uploading && drawn !== null && isStill(state, drawn);

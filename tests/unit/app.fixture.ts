@@ -2,6 +2,7 @@ import { frameOf } from '../../src/core/layout.ts';
 import type { FolioDraw } from '../../src/core/compose.ts';
 import type { Kind, Work } from '../../src/core/types.ts';
 import * as act from '../../src/app/actions.ts';
+import { handDown, handMoves, handRests, handUp, NO_HAND, type Hand, type Moment } from '../../src/app/hand.ts';
 import { pointAt, pointAway, spotAt } from '../../src/app/pointing.ts';
 import { foliosOf, sceneOf } from '../../src/app/scene.ts';
 import { startState, type AppState, type Mode } from '../../src/app/state.ts';
@@ -43,8 +44,9 @@ const madeUpWork = (i: number, kind: Kind): Work => ({
   colours: { page: hexOf(0x204060 + i * 0x030507), name: '#e0a04a', ink: '#f3e2c2' },
   pigments: [{ name: 'Red', hex: '#a03020' }],
   aspect: [1.4, 0.7, 1, 2.1, 0.45][i % 5]!,
-  files: { card: `${i}/card`, letters: `${i}/letters`, full: `${i}/full`, og: `${i}/og` },
+  files: { card: `${i}/card`, small: `${i}/small`, letters: `${i}/letters`, full: `${i}/full`, og: `${i}/og` },
   cardPixels: [1200, 1000],
+  smallPixels: [900, 750],
   fullPixels: [3400, 2800],
   letters: { zoom: 6, left: { u: 0.5, v: 0.5, w: 0.2, h: 0.15 }, right: { u: 0.5, v: 0.5, w: 0.2, h: 0.15 } },
   seed: 'AAAA',
@@ -54,8 +56,8 @@ export const worksOf = (count: number, kindOf = (i: number): Kind => (i % 3 === 
   Array.from({ length: count }, (_, i) => madeUpWork(i, kindOf(i)));
 
 /** All pictures are there from the start. */
-export const ALL_THERE: Supply = { has: () => true, hasScan: () => true, readyToStart: true };
-export const NOTHING_COMES: Supply = { has: () => false, hasScan: () => false, readyToStart: false };
+export const ALL_THERE: Supply = { has: () => true, hasScan: () => true, hasLetters: () => true, hasWords: true };
+export const NOTHING_COMES: Supply = { has: () => false, hasScan: () => false, hasLetters: () => false, hasWords: false };
 
 export interface Visit {
   readonly count?: number;
@@ -79,6 +81,9 @@ export class Visitor {
   now = 1000;
   every: number;
   wheeling: Wheeling = NOT_WHEELING;
+  hand: Hand = NO_HAND;
+  /** Looks at every frame, also at those in the middle of a gesture. */
+  onFrame: () => void = () => undefined;
   readonly supply: (now: number) => Supply;
 
   constructor(visit: Visit = {}) {
@@ -116,10 +121,55 @@ export class Visitor {
     return this.scrolls(120 * folios, { wheelDeltaY: -120 * folios });
   }
 
+  private take([hand, state]: Moment): this {
+    [this.hand, this.state] = [hand, state];
+    return this;
+  }
+
+  /** A finger comes down on the page. */
+  down(x: number, y: number, id = 1): this {
+    return this.take(handDown(this.hand, this.state, { id, x, y }, this.now));
+  }
+
+  movesTo(x: number, y: number, id = 1): this {
+    return this.take(handMoves(this.hand, this.state, { id, x, y }, spotAt(this.state, this.folios, x, y), this.now));
+  }
+
+  /** It is lifted, or taken away by the browser. */
+  up(id = 1, given = true): this {
+    const at = this.hand.contacts.find((c) => c.id === id);
+    return at ? this.take(handUp(this.hand, this.state, at, spotAt(this.state, this.folios, at.x, at.y), this.now, given)) : this;
+  }
+
+  taps(x: number, y: number): this {
+    return this.down(x, y).up();
+  }
+
+  /** It does not move for long enough. */
+  rests(): this {
+    const at = this.hand.contacts[0]!;
+    this.waits(0.3);
+    return this.take(handRests(this.hand, this.state, spotAt(this.state, this.folios, at.x, at.y)));
+  }
+
+  /** Moves some fingers in straight lines at the same time, a little with every frame. */
+  drags(ways: Readonly<Record<number, readonly [number, number]>>, frames = 12): this {
+    const from = this.hand.contacts;
+    for (let i = 1; i <= frames; i += 1) {
+      this.frame();
+      for (const { id, x, y } of from) {
+        const [dx, dy] = ways[id] ?? [0, 0];
+        if (ways[id]) this.movesTo(x + (dx * i) / frames, y + (dy * i) / frames, id);
+      }
+    }
+    return this;
+  }
+
   frame(ms = this.every): this {
     this.now += ms;
     this.before = this.state;
     this.state = tick(this.state, this.supply(this.now), this.now, ms / 1000);
+    this.onFrame();
     return this;
   }
 
@@ -182,6 +232,20 @@ const anywhere = (v: Visitor, random: () => number): readonly [number, number] =
 
 const HEXES = ['#a03020', '#1a2b3c', '#f0e0c0'] as const;
 
+/** One or two fingers do something, slowly or fast, and are lifted or taken away. */
+const touch: Deed = (v, r) => {
+  const two = r() < 0.4;
+  const way = (): readonly [number, number] => [between(r, -300, 300), between(r, -300, 300)];
+  v.down(...anywhere(v, r));
+  if (two) v.down(...anywhere(v, r), 2);
+  if (!two && r() < 0.2) v.rests();
+  if (r() < 0.8) v.drags(two ? { 1: way(), 2: way() } : { 1: way() }, 1 + Math.floor(r() * 12));
+  if (r() < 0.2) v.waits(0.2);
+  v.up(two && r() < 0.5 ? 2 : 1, r() < 0.9);
+  if (two && r() < 0.5) v.drags({ 1: way(), 2: way() }, 4);
+  v.up(1).up(2);
+};
+
 /** Everything a visitor can do. The palette and life size are only on the screen beside an opened painting. */
 export const DEEDS: Readonly<Record<string, Deed>> = {
   step: (v, r) => v.doesNow((s, now) => act.step(s, r() < 0.5 ? 1 : -1, now)),
@@ -198,6 +262,7 @@ export const DEEDS: Readonly<Record<string, Deed>> = {
   pickFilter: (v, r) => v.does((s) => act.pickFilter(s, pick(r, FILTERS))),
   zoom: (v, r) => v.does((s) => act.zoom(s, Math.exp(between(r, -0.8, 1.2)), ...anywhere(v, r))),
   pan: (v, r) => v.does((s) => act.pan(s, between(r, -900, 900), between(r, -900, 900))),
+  touch,
   showWhole: (v) => v.does(act.showWhole),
   isolate: (v, r) => v.does((s) => (s.mode === 'work' ? act.isolate(s, pick(r, [null, ...HEXES])) : s)),
   paintPage: (v, r) => v.does((s) => (s.mode === 'work' ? act.paintPage(s, pick(r, [null, ...HEXES])) : s)),

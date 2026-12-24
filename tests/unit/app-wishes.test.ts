@@ -13,11 +13,13 @@ test('wishes begin with the front work and hold no duplicates, for any number of
       const names = wishes.map((w) => `${w.part} ${w.work}`);
       expect(new Set(names).size).toBe(names.length);
       expect(wishes.every((w) => w.work >= 0 && w.work < count)).toBe(true);
-      expect(wishes.slice(0, 2).map((w) => w.part)).toEqual(['card', 'letters']);
-      expect(wishes[1]!.work).toBe(wishes[0]!.work);
+      const { work } = wishes[0]!;
+      const own = wishes.filter((w) => w.work === work).map((w) => w.part);
+      expect(own).toEqual(v.state.mode === 'work' ? ['card', 'full', 'letters'] : ['card', 'letters', ...(v.state.lensOn ? ['full'] : [])]);
+      expect(wishes.filter((w) => w.turn === 0).every((w) => w.work === work)).toBe(true);
     }
     v.doesNow((s, now) => act.letGo(s, 0, now)).waits(3);
-    expect(wishesOf(v.state)[0]).toEqual({ work: v.front, part: 'card' });
+    expect(wishesOf(v.state)[0]).toEqual({ work: v.front, part: 'card', turn: 0 });
   }
 });
 
@@ -35,8 +37,23 @@ test('the full scan is only asked for when somebody looks closely, and then for 
   expect(scans()).toEqual([]);
   v.does(act.openFront).settle();
   expect(scans()).toEqual([4]);
-  expect(wishesOf(v.state)[2]!.part).toBe('full');
+  expect(wishesOf(v.state)[1]!.part).toBe('full');
   v.does(act.close).settle();
   expect(scans()).toEqual([]);
   expect(v.does((s) => ({ ...s, lensOn: true })) && scans()).toEqual([4]);
+});
+
+test('a scan that holds no more than the card is not asked for', () => {
+  const v = new Visitor({ work: 4, mode: 'work' });
+  const works = v.state.works.map((w) => ({ ...w, fullPixels: w.cardPixels }));
+  v.does((s) => ({ ...s, works }));
+  expect(wishesOf(v.state).filter((w) => w.part === 'full')).toEqual([]);
+});
+
+test('the scan of an opened painting comes before what is not large there, and the next painting beside it', () => {
+  const v = new Visitor({ work: 4, mode: 'work' });
+  expect(wishesOf(v.state).slice(0, 4)).toEqual([
+    { work: 4, part: 'card', turn: 0 }, { work: 4, part: 'full', turn: 1 }, { work: 5, part: 'card', turn: 1 },
+    { work: 4, part: 'letters', turn: 2 },
+  ]);
 });

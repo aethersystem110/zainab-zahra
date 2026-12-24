@@ -10,7 +10,7 @@ export const GROUND_FS = `${COMMON}
 in vec2 v;
 out vec4 o;
 uniform vec2 uRes;
-uniform float uUnit, uF, uIntro, uDpr;
+uniform float uUnit, uF, uIntro, uDpr, uWritten;
 uniform vec2 uSheet;                       // cell width of the word sheet, spread, both in its pixels
 uniform sampler2D uWords, uMask, uField;
 struct Page {
@@ -18,7 +18,7 @@ struct Page {
   vec4 word[2];                            // left, top, width, height of the word's cell
   vec2 cell[2];
   vec4 spot[2];                            // centre u v inside the half, half (0 or 1), half the written word in px
-  vec4 span;                               // half width, half height, enlarged painting width in px, letters ready
+  vec4 span;                               // half width, half height, enlarged painting width in px, how much of it shows
   vec4 lens;                               // u, v, aspect, amount
   float line;                              // unit of the outline in px
 };
@@ -27,7 +27,9 @@ uniform sampler2D uLetters0, uLetters1, uLens0;
 float edgeOf(vec2 px, vec4 r, vec2 cell) {
   vec2 uv = (px - r.xy) / r.zw;
   if (any(lessThan(uv, vec2(.002))) || any(greaterThan(uv, vec2(.998)))) return -99.;
-  return (textureLod(uWords, (cell + uv) * .5, 0.).r - .50196) * 2.008 * uSheet.y * (r.z / uSheet.x);
+  // letters that are still being written begin in the middle of their heaviest strokes
+  float edge = .50196 + .5 * (1. - uWritten);
+  return (textureLod(uWords, (cell + uv) * .5, 0.).r - edge) * 2.008 * uSheet.y * (r.z / uSheet.x);
 }
 vec3 letters(int i, vec2 uv, float across) {
   float texels = float(i == 0 ? textureSize(uLetters0, 0).x : textureSize(uLetters1, 0).x);

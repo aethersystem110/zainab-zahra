@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
-  aboutAt, captionRoom, edgeOf, folioAt, frameOf, openedPicture, paintingAt, type Frame,
+  aboutAt, captionRoom, edgeOf, folioAt, frameOf, openedPainting, openedPicture, paintingAt, type Frame,
 } from '../../src/core/layout.ts';
 import type { Rect } from '../../src/core/math.ts';
 import { cornerPlace, halvesFor, nameAt, nameInCorner, placeWords, TUCK, wordsOf } from '../../src/core/name.ts';
 import type { Script } from '../../src/core/types.ts';
 import {
-  allFinite, ASPECTS, failing, FRAMES, LAPTOP, liesIn, overlap, SCRIPTS, SHEET, STACKED, TEXTS, WIDE, windowOf, writtenAround,
-  writtenWords,
+  allFinite, ASPECTS, failing, FRAMES, freeIn, LAPTOP, liesIn, NOTCHED, overlap, SCRIPTS, SHEET, STACKED, TEXTS, WIDE, windowOf,
+  writtenAround, writtenWords,
 } from './core.fixture.ts';
 
 const FOOT = 128;
@@ -128,6 +128,42 @@ describe.each(SCRIPTS)('her name around the text about her, in %s', (script) => 
 
   it('does not touch the text where it stands in the corner', () => {
     expect(around(WIDE, (words, back, _, crowded) => !crowded || words.every((w) => !overlap(w, back)))).toEqual([]);
+  });
+});
+
+describe.each(SCRIPTS)('her name where the camera or a bar covers a part of the window, in %s', (script) => {
+  it('is whole and in sight beside the deck, with the same margin on both sides', () => {
+    expect(wrong(NOTCHED, script, (words, f) => words.every((w) => liesIn(w, freeIn(f))))).toEqual([]);
+    const beside = NOTCHED.filter((f) => !f.stacked);
+    expect(wrong(beside, script, ([left, right], { vw, safe }) => {
+      const margin = edgeOf(vw) + Math.max(safe.left, safe.right) - 0.001;
+      return left.x >= margin && vw - right.x - right.w >= margin;
+    })).toEqual([]);
+  });
+
+  it('is whole and in sight in the corner, clear of the opened painting', () => {
+    expect(failing(NOTCHED, (f) => ASPECTS.every((aspect) =>
+      writtenWords(script, f, aspect, 1).every((w) => liesIn(w, freeIn(f)) && !overlap(w, openedPicture(aspect, f)))))).toEqual([]);
+  });
+
+  it('leaves the words at the bottom their place above the bar', () => {
+    expect(wrong(NOTCHED, script, (words, f) => {
+      const foot = f.stacked ? FOOT + f.safe.bottom : captionRoom(f);
+      return words.every((w) => w.y + w.h <= f.vh - foot + 0.001);
+    })).toEqual([]);
+  });
+});
+
+describe('her name in the corner', () => {
+  it('is never touched by the ruled lines of the opened painting', () => {
+    const usable = [...FRAMES, ...NOTCHED].filter((f) => f.stacked || f.vw >= 640);
+    for (const script of SCRIPTS) {
+      expect(failing(usable, (f) => ASPECTS.every((aspect) => {
+        const { x, y, w, h } = openedPainting(aspect, f);
+        const around: Rect = { x: x - 3, y: y - 3, w: w + 6, h: h + 6 };
+        return nameInCorner(SHEET, script, f).every(({ written }) => !overlap(written, around));
+      }))).toEqual([]);
+    }
   });
 });
 

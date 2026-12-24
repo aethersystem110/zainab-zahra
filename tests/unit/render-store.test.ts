@@ -61,9 +61,10 @@ afterEach(() => vi.unstubAllGlobals());
 const opened = (front: number): readonly Wish[] => {
   const at = (offset: number): number => (front + offset + 12) % 12;
   return [
-    { work: at(0), part: 'card' }, { work: at(0), part: 'letters' }, { work: at(0), part: 'full' },
-    ...[1, 2, -1, 3, 4, 5, 6].map((offset): Wish => ({ work: at(offset), part: 'card' })),
-    ...[1, -1, 2].map((offset): Wish => ({ work: at(offset), part: 'letters' })),
+    { work: at(0), part: 'card', turn: 0 }, { work: at(0), part: 'letters', turn: 0 }, { work: at(0), part: 'full', turn: 1 },
+    { work: at(1), part: 'card', turn: 1 },
+    ...[2, -1, 3, 4, 5, 6].map((offset): Wish => ({ work: at(offset), part: 'card', turn: 2 })),
+    ...[1, -1, 2].map((offset): Wish => ({ work: at(offset), part: 'letters', turn: 2 })),
   ];
 };
 
@@ -114,12 +115,94 @@ describe('the pictures on the graphics card', () => {
     const small = alive.size + works.length;
     for (let front = 0; front < 12; front += 1) {
       await quiet(store, opened(front));
-      const kept = works.flatMap((_, work) => (['card', 'letters', 'full'] as const).map((part): Wish => ({ work, part })))
+      const kept = works.flatMap((_, work) => (['card', 'letters', 'full'] as const).map((part): Wish => ({ work, part, turn: 0 })))
         .filter(({ work, part }) => store.get(work, part));
       expect(megabytes(kept)).toBeLessThanOrEqual(roomFor(true));
       expect(alive.size).toBeLessThanOrEqual(small + kept.length);
       expect(store.get(front, 'full')).toBeTruthy();
     }
+  });
+
+  test('a card that holds every pixel of a painting is its scan as well, so the closest view is as sharp as any', async () => {
+    const { gl } = fakeCard();
+    const small = works.map((work, i) => (i === 3 ? { ...work, fullPixels: work.cardPixels } : work));
+    const store = createStore(gl, small, '', roomFor(true), () => undefined);
+    expect(store.get(3, 'full')).toBeNull();
+    await quiet(store, opened(3).filter(({ part }) => part !== 'full'));
+    expect(store.get(3, 'full')).toBeTruthy();
+    expect(store.get(3, 'full')).toBe(store.get(3, 'card'));
+    // any other painting still waits for its own
+    expect(store.get(4, 'card')).toBeTruthy();
+    expect(store.get(4, 'full')).toBeNull();
+  });
+});
+
+describe('who gets the line', () => {
+  /** Pictures arrive only when the test says so. */
+  const slowLine = () => {
+    const waiting = new Map<string, () => void>();
+    vi.stubGlobal('fetch', (url: string, { signal }: { signal: AbortSignal }) => new Promise((arrive, fail) => {
+      fetched.set(url, (fetched.get(url) ?? 0) + 1);
+      waiting.set(url, () => arrive({ ok: true, blob: async () => url }));
+      signal.addEventListener('abort', () => {
+        waiting.delete(url);
+        fail(signal.reason as Error);
+      });
+    }));
+    const store = createStore(fakeCard().gl, works, '', roomFor(false), () => undefined);
+    const rest = (): Promise<void> => new Promise((done) => setTimeout(done, 5));
+    return {
+      onLine: (): readonly string[] => [...waiting.keys()],
+      want: async (wishes: readonly Wish[]): Promise<void> => {
+        store.want(wishes);
+        await rest();
+      },
+      arrives: async (...urls: readonly string[]): Promise<void> => {
+        for (const url of urls) {
+          waiting.get(url)!();
+          waiting.delete(url);
+        }
+        await rest();
+      },
+    };
+  };
+
+  test('the painting one looks at has it alone, then its scan beside the next painting, then the others', async () => {
+    const { onLine, want, arrives } = slowLine();
+    await want(opened(3));
+    expect(onLine()).toEqual(['3/card', '3/letters']);
+    await arrives('3/letters');
+    expect(onLine()).toEqual(['3/card']);
+    await arrives('3/card');
+    expect(onLine()).toEqual(['3/full', '4/card']);
+    await arrives('4/card');
+    expect(onLine()).toEqual(['3/full']);
+    await arrives('3/full');
+    expect(onLine()).toEqual(['5/card', '2/card', '6/card']);
+  });
+
+  test('a painting one goes to takes the place of others, and the next one its own', async () => {
+    const { onLine, want, arrives } = slowLine();
+    const deck = (front: number): readonly Wish[] => opened(front).filter(({ part }) => part !== 'full');
+    await want(deck(3));
+    await arrives('3/card', '3/letters');
+    await arrives('4/card');
+    expect(onLine()).toEqual(['5/card', '2/card', '6/card']);
+    for (let frame = 0; frame < 4; frame += 1) await want(deck(8));
+    expect(onLine()).toHaveLength(3);
+    expect(onLine()).toEqual(expect.arrayContaining(['8/card', '8/letters']));
+    await arrives('8/card', '8/letters');
+    expect(onLine()).toContain('9/card');
+  });
+
+  test('a scan nobody looks at any more is given up', async () => {
+    const { onLine, want, arrives } = slowLine();
+    await want(opened(3));
+    await arrives('3/card', '3/letters');
+    expect(onLine()).toContain('3/full');
+    await want(opened(4));
+    expect(onLine()).not.toContain('3/full');
+    expect(onLine()).toContain('4/card');
   });
 });
 
@@ -151,8 +234,17 @@ describe('a weak connection', () => {
     expect(store.get(3, 'card') && store.get(3, 'letters')).toBeTruthy();
   });
 
+  test('the first time almost at once, because a phone that changes its network loses everything on its way', async () => {
+    const { store } = await inDeadSpot();
+    line = 'works';
+    await vi.advanceTimersByTimeAsync(700);
+    expect(store.get(3, 'card') && store.get(3, 'letters')).toBeTruthy();
+  });
+
   test('they are asked for less and less often', async () => {
     await inDeadSpot();
+    await vi.advanceTimersByTimeAsync(3200);
+    expect(requests()).toBeGreaterThanOrEqual(6);
     await vi.advanceTimersByTimeAsync(10 * 60_000);
     expect(requests()).toBeGreaterThan(8);
     expect(requests()).toBeLessThan(24);
@@ -197,6 +289,6 @@ describe('when the graphics card is taken away', () => {
     await pause();
     sky.dispatchEvent(new Event('online'));
     await pause();
-    expect([requests(), alive.size]).toEqual([3, before]);
+    expect([requests(), alive.size]).toEqual([2, before]);
   });
 });

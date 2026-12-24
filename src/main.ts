@@ -5,7 +5,9 @@ import manifestFile from './generated/manifest.json';
 import './styles/app.css';
 import { setLive } from './app/live.ts';
 import type { Machine } from './app/machine.ts';
+import { listenToPrinter } from './app/paper.ts';
 import { startApp } from './app/start.ts';
+import { cardsFor } from './core/cards.ts';
 import type { Manifest, Site } from './core/types.ts';
 import type { WordSheet } from './core/name.ts';
 
@@ -25,7 +27,7 @@ const start = (): Machine | null => {
   try {
     const made = startApp({
       site: siteFile as unknown as Site,
-      works: (manifestFile as unknown as Manifest).works,
+      works: cardsFor((manifestFile as unknown as Manifest).works, Math.min(screen.width, screen.height) * devicePixelRatio),
       sheet: sheet as unknown as WordSheet,
       wordsUrl,
       base: import.meta.env.BASE_URL,
@@ -48,4 +50,6 @@ const followRoom = (): void => {
 if (document.documentElement.hasAttribute('data-paintable')) {
   room.onchange = followRoom;
   followRoom();
+  // after a failure nothing follows the room any more, and the plain page stays
+  listenToPrinter(() => machine?.state() ?? null, () => { if (room.onchange) followRoom(); });
 }

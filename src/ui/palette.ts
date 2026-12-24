@@ -32,17 +32,66 @@ const dab = (pigment: Pigment, index: number, events: PaletteEvents): HTMLButton
   node.style.setProperty('--dab', pigment.hex);
   node.dataset['hex'] = pigment.hex;
   node.append(drawing('0 0 76 44', SHAPES[index % SHAPES.length]!));
-  node.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && events.onLook(pigment.hex));
-  node.addEventListener('pointerleave', (e) => e.pointerType === 'mouse' && events.onLook(null));
+  node.addEventListener('pointerenter', (e) => e.pointerType !== 'touch' && events.onLook(pigment.hex));
+  node.addEventListener('pointerleave', (e) => e.pointerType !== 'touch' && events.onLook(null));
   node.addEventListener('focus', () => node.matches(':focus-visible') && events.onLook(pigment.hex));
   node.addEventListener('blur', () => events.onLook(null));
   node.addEventListener('click', () => events.onPaint(pigment.hex));
   return node;
 };
 
+/** A finger that rests on a dab for this long wants to look, and to paint only if it is lifted soon after that. */
+const [REST_MS, SLOW_TAP_MS] = [250, 600] as const;
+
+/**
+ * A finger cannot hover. So once it has rested on a dab, the painting shows the colour under it, also when it goes on
+ * to another one. A finger that moves at once means the deck, see `listenToWords` in pointer.ts.
+ */
+const listenToFinger = (node: HTMLElement, onLook: PaletteEvents['onLook']): void => {
+  let timer = 0;
+  let since = 0;
+  let held: HTMLElement | null = null;
+  let isLooking = false;
+  let looked = false;
+  const look = (x: number, y: number): void => {
+    const now = document.elementFromPoint(x, y)?.closest<HTMLElement>('.dab') ?? null;
+    isLooking = true;
+    if (now === held) return;
+    looked ||= held !== null;
+    held?.removeAttribute('data-held');
+    now?.setAttribute('data-held', '');
+    held = now;
+    onLook(now?.dataset['hex'] ?? null);
+  };
+  const end = ({ type }: Event): void => {
+    window.clearTimeout(timer);
+    if (!isLooking) return;
+    isLooking = false;
+    looked ||= type !== 'pointerup' || performance.now() - since > SLOW_TAP_MS;
+    held?.removeAttribute('data-held');
+    held = null;
+    onLook(null);
+  };
+  node.addEventListener('pointerdown', ({ pointerType, isPrimary, clientX: x, clientY: y }) => {
+    if (pointerType !== 'touch' || !isPrimary) return;
+    [since, looked] = [performance.now(), false];
+    timer = window.setTimeout(look, REST_MS, x, y);
+  });
+  node.addEventListener('pointermove', (e) => {
+    if (!isLooking) return;
+    // the deck stays where it is
+    e.stopPropagation();
+    look(e.clientX, e.clientY);
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) node.addEventListener(type, end);
+  // lifting the finger after a look is no tap; a click from the keyboard has no detail
+  node.addEventListener('click', (e) => looked && e.detail > 0 && e.stopPropagation(), true);
+};
+
 /** The colours a painting is made of, as dabs on the edge of the page. */
 export const createPalette = (events: PaletteEvents): Palette => {
   const node = make('div', { class: 'palette', role: 'group', 'aria-label': 'Colours in this painting' });
+  listenToFinger(node, events.onLook);
   let slug = '';
   let ground = '';
   const show = (work: Work, page: string, painted: string | null): void => {

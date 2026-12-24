@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import * as act from '../../src/app/actions.ts';
 import { filtersFor } from '../../src/app/state.ts';
-import { FILTERS, seeded, pick, Visitor, worksOf } from './app.fixture.ts';
+import { seenOf } from '../../src/core/ground.ts';
+import { workAt } from '../../src/core/sequence.ts';
+import { between, FILTERS, pick, seeded, Visitor, worksOf } from './app.fixture.ts';
 
 const kindInFront = (v: Visitor): string => act.workInFront(v.state).kind;
 
@@ -115,6 +117,55 @@ describe('the choices in the menu', () => {
     for (const kind of ['miniature', 'abstract'] as const) {
       expect(filtersFor(worksOf(1, () => kind))).toEqual([]);
       expect(filtersFor(worksOf(6, () => kind))).toEqual([]);
+    }
+  });
+});
+
+describe('a filter picked while the deck is on its way', () => {
+  /** The works whose pages can be seen on the ground, by slot. */
+  const pagesOf = (v: Visitor): ReadonlyMap<number, number> =>
+    new Map(seenOf(v.state.ground).map((slot) => [slot, workAt(v.state.sequence, slot)]));
+
+  /** Fails as soon as a page that lies on the ground becomes the page of another work. */
+  const watchPages = (v: Visitor, name: string): void => {
+    let before = pagesOf(v);
+    v.onFrame = () => {
+      const now = pagesOf(v);
+      for (const [slot, work] of now) if (before.has(slot)) expect(before.get(slot), `${name}, slot ${slot}`).toBe(work);
+      before = now;
+    };
+  };
+
+  test('takes effect before the deck turns, so the next folios are of its kind', () => {
+    for (const wait of [0, 60, 150, 220]) {
+      const v = new Visitor({ work: 2 });
+      watchPages(v, `${wait} ms`);
+      v.does((s) => act.pickFilter(s, 'abstract')).waits(wait / 1000).clicks(1).clicks(1);
+      expect([v.state.filter, v.state.nextFilter]).toEqual(['abstract', null]);
+      v.settle();
+      expect(kindInFront(v)).toBe('abstract');
+    }
+  });
+
+  test('never repaints a page that can be seen, whatever comes after what', () => {
+    for (let seed = 1; seed <= 150; seed += 1) {
+      const random = seeded(seed);
+      const v = new Visitor({ count: 14, work: seed % 14 });
+      watchPages(v, `seed ${seed}`);
+      let last: (typeof FILTERS)[number] = 'all';
+      for (let i = 0; i < 9; i += 1) {
+        const luck = random();
+        if (luck < 0.45) {
+          last = pick(random, FILTERS);
+          v.does((s) => act.pickFilter(s, last));
+        } else if (luck < 0.55) {
+          v.does((s) => act.goToWork(s, Math.floor(random() * 14)));
+          last = v.state.nextFilter ?? v.state.filter;
+        } else v.clicks(random() < 0.7 ? 1 : -1);
+        v.waits(between(random, 0, 0.35));
+      }
+      expect(v.settle()).toBeLessThan(6);
+      expect([v.state.filter, v.state.nextFilter], `seed ${seed}`).toEqual([last, null]);
     }
   });
 });

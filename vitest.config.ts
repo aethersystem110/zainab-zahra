@@ -9,8 +9,8 @@ export default defineConfig({
       // The rest of src needs a browser and is tested there, by "npm run e2e".
       include: [
         'src/core/**/*.ts',
-        'src/app/{actions,pace,page,pointing,scene,state,tick,wheeling,wishes}.ts',
-        'src/render/{bitmap,flow,noise,trail}.ts',
+        'src/app/{actions,hand,pace,page,pointing,scene,state,tick,wheeling,wishes,words}.ts',
+        'src/render/{again,bitmap,flow,noise,store,trail}.ts',
         'plugins/**/*.ts',
         'scripts/lib/**/*.ts',
       ],

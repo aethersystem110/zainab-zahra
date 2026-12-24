@@ -1,3 +1,4 @@
+import { FINE_FROM } from '../src/core/cards.ts';
 import type { Work } from '../src/core/types.ts';
 import { altText, factsLine, standInSentence, titleOf } from './facts.ts';
 import { el, escapeHtml } from './html.ts';
@@ -87,9 +88,16 @@ export const fontPreloads = ({ base }: PageData): readonly string[] =>
  * the style sheet go first on a slow line.
  */
 export const headStart = ({ work }: Page, { base }: PageData, atOnce: readonly string[]): string => {
-  const files = [...atOnce, local(base, work.files.card), local(base, work.files.letters)];
-  const addresses = JSON.stringify(files).replaceAll('<', '\\u003c');
-  return `<script>if (document.documentElement.classList.contains('live')) window.early = new Map(${addresses}.map((url) => [url, fetch(url, { priority: 'low' })]));</script>`;
+  const { card, small, letters } = work.files;
+  const quoted = (file: string): string => JSON.stringify(file).replaceAll('<', '\\u003c');
+  // the same choice as cardsFor in src/core/cards.ts
+  const fine = `Math.min(screen.width, screen.height) * devicePixelRatio >= ${FINE_FROM}`;
+  const files = [
+    ...atOnce.map(quoted),
+    `${fine} ? ${quoted(local(base, card))} : ${quoted(local(base, small))}`,
+    quoted(local(base, letters)),
+  ];
+  return `<script>if (document.documentElement.classList.contains('live')) window.early = new Map([${files.join(', ')}].map((url) => [url, fetch(url, { priority: 'low' })]));</script>`;
 };
 
 /** Everything in the head that differs from page to page, one tag a line. */

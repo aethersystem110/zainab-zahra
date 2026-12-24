@@ -77,12 +77,12 @@ export const TUCK: Readonly<Record<WordId, number>> = { zainab: 17, zahra: 17, z
  * The letters lie on the page, so their inner ends are covered.
  */
 const beside = (sheet: WordSheet, script: Script, frame: Frame, front: Rect): Name => {
-  const { vw, vh } = frame;
+  const { vw, vh, safe } = frame;
   const [left, right] = wordsOf(script);
   const [l, r] = pairOf(sheet, [left, right]);
   const urdu = script === 'urdu';
   const [behindLeft, behindRight] = [TUCK[left] * lineOf(frame), TUCK[right] * lineOf(frame)];
-  const room = front.x - edgeOf(vw);
+  const room = front.x - edgeOf(vw) - Math.max(safe.left, safe.right);
   const [top, floor] = [front.y + 0.012 * vh, vh - captionRoom(frame)];
   const tallest = Math.max(l.h, r.h);
   const em = Math.min(
@@ -101,7 +101,7 @@ const beside = (sheet: WordSheet, script: Script, frame: Frame, front: Rect): Na
 
 /** One word above the pile, the other right under the painting, both of one size. */
 const aboveAndBelow = (sheet: WordSheet, script: Script, frame: Frame, front: Rect): Name => {
-  const { word, lower, gap } = stackOf(frame.vw, frame.vh);
+  const { word, lower, gap } = stackOf(frame);
   const [a, b] = pairOf(sheet, downwards(script));
   const fit = ({ w, h }: Sized, room: Rect): number => Math.min(room.w / w, room.h / h);
   const em = Math.min(fit(a, word), fit(b, lower));
@@ -120,15 +120,16 @@ const SPACE = { latin: 0.27, urdu: 0.1 } as const;
 
 /** While a painting is opened her name stands small in the upper left corner, in the order of `nameAt`. */
 export const nameInCorner = (sheet: WordSheet, script: Script, frame: Frame): Name => {
-  const { vw, stacked, low } = frame;
+  const { vw, stacked, low, safe } = frame;
   const words = pairOf(sheet, orderIn(script, frame));
-  const edge = edgeOf(vw);
-  const room = stacked ? vw - 2 * edge - 84 : roomsOf(frame).left * 0.97 - edge - 20;
+  const edge = edgeOf(vw) + safe.left;
+  const above = edgeOf(vw) * 0.72 + safe.top;
+  const room = stacked ? vw - edge - edgeOf(vw) - safe.right - 84 : roomsOf(frame).left * 0.97 - edge - 20;
   if (script === 'latin' && !stacked) {
     const [first, second] = words;
     const em = Math.min(clamp(vw * 0.139, 110, 250), room) / first.w;
     const line = (low ? 0.9 : 0.94) * em;
-    const y = edge * 0.72 + (first.h * em) / 2;
+    const y = above + (first.h * em) / 2;
     return [
       placed(first, sheet, edge + (first.w * em) / 2, y, em),
       placed(second, sheet, edge + (second.w * em) / 2, y + line + (rise(first) - rise(second)) * em, em),
@@ -141,7 +142,7 @@ export const nameInCorner = (sheet: WordSheet, script: Script, frame: Frame): Na
   const tall = Math.max(inOrder[0].h, inOrder[1].h);
   const most = stacked ? Math.max(215, cornerWidth(vw)) : cornerWidth(vw);
   const em = Math.min(most / wide, room / wide, (stacked ? 44 : 92) / tall);
-  const middle = stacked ? 29 : edge * 0.72 + (tall * em) / 2;
+  const middle = stacked ? 29 + safe.top : above + (tall * em) / 2;
   const baseline = middle + ((Math.max(...inOrder.map((w) => w.shape.ascent)) - Math.max(...inOrder.map((w) => w.shape.descent))) / 2) * em;
   const at = (word: Sized, from: number): PlacedWord =>
     placed(word, sheet, edge + (from + word.w / 2) * em, baseline - rise(word) * em, em);

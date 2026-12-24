@@ -1,9 +1,10 @@
+import { isLargerThanCard } from '../src/core/cards.ts';
 import { pathOf } from '../src/core/routes.ts';
 import type { Work } from '../src/core/types.ts';
 import { altText, contactLinks, factsLine, standInSentence } from './facts.ts';
 import { el, escapeHtml } from './html.ts';
 import type { Page, PageData } from './page-list.ts';
-import { aspectOf, choiceOf, isLargerThanCard, letterStyle, local } from './picture.ts';
+import { aspectOf, choiceOf, letterStyle, local } from './picture.ts';
 
 export const colourStyle = ({ colours }: Work): string =>
   `--page:${colours.page};--name:${colours.name};--ink:${colours.ink}`;

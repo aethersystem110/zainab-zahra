@@ -1,7 +1,7 @@
 import { parseHex, type Rgb } from '../core/colour.ts';
 import { composeFolios, scriptOf, type FolioDraw, type Pose } from '../core/compose.ts';
 import { depthOf } from '../core/deck.ts';
-import { groundIsStill } from '../core/ground.ts';
+import { coveredAt, FLOOD, groundIsStill, pageOf } from '../core/ground.ts';
 import {
   aboutAt, DEPTH, folioAt, lineOf, openedPicture, paintingAt, pictureOn, type AboutPlace,
 } from '../core/layout.ts';
@@ -12,9 +12,6 @@ import type { Colours } from '../core/types.ts';
 import type { FolioPaint, Ink, PageDraw, SceneDraw } from '../render/scene.ts';
 import { coloursAt } from './page.ts';
 import type { AppState, Wash } from './state.ts';
-
-/** The last strokes land before the movement they belong to ends, so no slivers linger. */
-const FLOOD_DONE = 0.86;
 
 const inkCache = new Map<string, Ink>();
 
@@ -47,6 +44,7 @@ const pageAt = (state: AppState, slot: number, colours?: Colours): PageDraw => {
     script: scriptOf(slot),
     front: frontOf(state, work),
     corner: cornerOf(state),
+    filled: state.filled.get(slot) ?? 0,
     ...inkOf(colours ?? coloursAt(state, slot)),
   };
 };
@@ -61,11 +59,11 @@ const pagesOf = (state: AppState): Pages => {
     return { from: page, to: page, f: clamp(state.intro.brush / 0.8, 0, 1) };
   }
   if (wash && wash.f < 1) {
-    const f = Math.min(1, wash.f / FLOOD_DONE);
+    const f = Math.min(1, wash.f / FLOOD.done);
     return { from: pageAt(state, wash.slot, wash.from), to: pageAt(state, wash.slot, wash.to), f };
   }
   if (!groundIsStill(ground, deck.pos.x)) {
-    const f = Math.min(1, ground.f / FLOOD_DONE);
+    const f = Math.min(1, ground.f / FLOOD.done);
     const to = pageAt(state, ground.to);
     return f >= 1 ? { from: to, to: null, f: 0 } : { from: pageAt(state, ground.from), to, f };
   }
@@ -77,7 +75,7 @@ const pagesOf = (state: AppState): Pages => {
 export const lifeRectOf = (state: AppState, work: number): Rect | null => {
   const { size } = state.works[work]!;
   if (!size) return null;
-  const rect = lifeSizeRect(size, state.pixelsPerMm, state.frame.vw, state.frame.vh);
+  const rect = lifeSizeRect(size, state.pixelsPerMm, state.frame);
   return { ...rect, x: rect.x + state.lifeShift.x, y: rect.y + state.lifeShift.y };
 };
 
@@ -98,6 +96,8 @@ export const poseOf = (state: AppState): Pose => ({
   lifeRectOf: (work) => lifeRectOf(state, work),
   lifts: state.lifts,
   tilt: state.tilt,
+  aside: state.aside,
+  pulled: state.pulled,
 });
 
 const mixed = (a: Rgb, b: Rgb, share: number): Rgb => [lerp(a[0], b[0], share), lerp(a[1], b[1], share), lerp(a[2], b[2], share)];
@@ -155,6 +155,7 @@ export const sceneOf = (state: AppState, folios: readonly FolioDraw[], now: numb
     frame: state.frame,
     now,
     ...pages,
+    written: smoothstep(0, 1, state.written),
     source: sourceOf(state, folios),
     trail: state.trail,
     field: state.intro.brush < 1 ? { work: workAt(state.sequence, state.ground.from), grow: state.intro.grow } : null,
@@ -165,3 +166,22 @@ export const sceneOf = (state: AppState, folios: readonly FolioDraw[], now: numb
 };
 
 export const foliosOf = (state: AppState): readonly FolioDraw[] => composeFolios(poseOf(state));
+
+export interface PageUnder {
+  readonly slot: number;
+  readonly colours: Colours;
+}
+
+/** The page that lies under a place at this moment. A new one lies there once its strokes have gone over the place. */
+export const pageUnder = (state: AppState, folios: readonly FolioDraw[], { x, y }: Pick<Rect, 'x' | 'y'>): PageUnder => {
+  const { frame, ground, wash, deck } = state;
+  const source = sourceOf(state, folios);
+  const beyond = Math.hypot(
+    Math.max(source.x - x, x - source.x - source.w, 0),
+    Math.max(source.y - y, y - source.y - source.h, 0),
+  );
+  const when = FLOOD.done * coveredAt(beyond, Math.hypot(frame.vw, frame.vh));
+  if (wash && wash.f < 1) return { slot: wash.slot, colours: wash.f < when ? wash.from : wash.to };
+  const slot = groundIsStill(ground, deck.pos.x) ? Math.round(deck.pos.x) : pageOf(ground, when);
+  return { slot, colours: coloursAt(state, slot) };
+};

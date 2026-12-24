@@ -73,6 +73,8 @@ export interface LetterWindow {
 export interface WorkFiles {
   /** Longest side 1200. */
   readonly card: string;
+  /** The same picture with a longest side of 900, for screens that cannot show more. */
+  readonly small: string;
   /** Two halves stacked: left word on top, right word below. */
   readonly letters: string;
   /** Up to 3400 on the longest side, loaded only on hover or when opened. */
@@ -90,6 +92,7 @@ export interface Work extends Omit<WorkFile, 'crop' | 'colours' | 'letters' | 'p
   readonly aspect: number;
   readonly files: WorkFiles;
   readonly cardPixels: readonly [number, number];
+  readonly smallPixels: readonly [number, number];
   readonly fullPixels: readonly [number, number];
   readonly letters: {
     readonly zoom: number;

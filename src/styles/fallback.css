@@ -35,6 +35,8 @@
 @supports (height: 1svh) { :root { --vh: 1svh; } }
 
 html:not(.live) :is(#stage, #ui) { display: none; }
+/* while one painting is printed, the others; see src/app/paper.ts */
+html:not(.live) [hidden] { display: none !important; }
 
 /* ---- out of sight ---- */
 
@@ -383,6 +385,8 @@ html:not(.live) {
 @media print {
   html:not(.live) [data-route] {
     display: flow-root;
+    /* a sheet with little on it has the colour of the page down to its foot; a hair more would be a second sheet */
+    min-height: calc(100 * var(--vh) - 1px);
 
     /* a grid that is printed forgets the negative margins of the letters */
     & .name a { display: block; text-align-last: justify; }

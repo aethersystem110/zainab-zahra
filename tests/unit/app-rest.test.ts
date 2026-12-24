@@ -83,7 +83,8 @@ test('pictures that arrive late are painted in until the front one is exact', ()
   const late = (now: number): Supply => ({
     has: (work) => now > 3000 + work * 150,
     hasScan: () => now > 9000,
-    readyToStart: true,
+    hasLetters: () => true,
+    hasWords: true,
   });
   for (const every of TIME_STEPS) {
     const v = new Visitor({ mode: 'work', supply: late, every });

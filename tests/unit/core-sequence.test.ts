@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { depthLimit, refilter, sequenceOf, slotOf, workAt, type Sequence } from '../../src/core/sequence.ts';
+import { depthLimit, refilter, sequenceOf, slotOf, withoutFarGuests, workAt, type Sequence } from '../../src/core/sequence.ts';
 import { seeded, upTo, wholeBetween } from './core.fixture.ts';
 
 const somePart = (n: number, random: () => number): readonly number[] => {
@@ -84,6 +84,45 @@ describe('changing the filter', () => {
         expect(new Set(visible(s, at)).size).toBe(visible(s, at).length);
       }
     }
+  });
+
+  it('leaves every slot that is seen as it is, and rests on a work that fits', () => {
+    const random = seeded(33);
+    for (let run = 0; run < 900; run++) {
+      const n = wholeBetween(random, 1, 40);
+      let seq = sequenceOf(upTo(n), wholeBetween(random, -9, 9), 0);
+      let rest = wholeBetween(random, -9, 9);
+      for (let change = 0; change < 4; change++) {
+        // a deck on its way shows a few pages, and where it is going may be one of them or not
+        const seen = [...new Set([0, 1, 2].map(() => rest + wholeBetween(random, -4, 1)))];
+        const works = seen.map((slot) => workAt(seq, slot));
+        const set = somePart(n, random);
+        const next = refilter(seq, set, rest, seen);
+        expect(seen.map((slot) => workAt(next.seq, slot))).toEqual(works);
+        expect(set).toContain(workAt(next.seq, next.front));
+        [seq, rest] = [next.seq, next.front + wholeBetween(random, -1, 1)];
+      }
+    }
+  });
+
+  it('finds a work also where guests lie in its place', () => {
+    const random = seeded(34);
+    for (let run = 0; run < 900; run++) {
+      const n = wholeBetween(random, 2, 12);
+      const rest = wholeBetween(random, -9, 9);
+      const { seq } = refilter(sequenceOf(upTo(n)), somePart(n, random), rest, [rest - 2, rest - 1, rest]);
+      for (const work of seq.set) expect(workAt(seq, slotOf(seq, work, rest)!)).toBe(work);
+    }
+  });
+
+  it('sends guests away when neither they nor their pages can be seen', () => {
+    const { seq } = refilter(sequenceOf(upTo(14)), [1, 5, 9], 7, [6, 7]);
+    const left = (pos: number, pages: readonly number[] = []): readonly number[] =>
+      withoutFarGuests(seq, pos, pages).guests.map((guest) => guest.slot);
+    expect([left(7), left(8), left(8, [6]), left(9)]).toEqual([[6, 7], [7], [6, 7], []]);
+    // behind the front one only the strip of a folio shows
+    expect([left(5.8), left(5.8, [7])]).toEqual([[6], [6, 7]]);
+    expect(withoutFarGuests(seq, 7, [])).toBe(seq);
   });
 
   it('always leaves at least one folio behind the front one, and at most six', () => {

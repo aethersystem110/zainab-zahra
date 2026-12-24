@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-  aboutAt, crowdsText, DEPTH, fadeAt, FOLIO, folioAt, frameOf, headroomOf, openedPainting, openedPicture, paintingAt, pictureOn,
-  stackOf, type AboutPlace, type Frame,
+  aboutAt, crowdsText, DEPTH, fadeAt, FOLIO, folioAt, frameOf, headroomOf, leavesWindow, openedPainting, openedPicture, paintingAt,
+  pictureOn, stackOf, wayOut, wordsFrom, type AboutPlace, type Frame,
 } from '../../src/core/layout.ts';
-import { allFinite, ASPECTS, failing, FRAMES, liesIn, overlap, STACKED, TEXTS, WIDE, windowOf } from './core.fixture.ts';
+import {
+  allFinite, ASPECTS, failing, FRAMES, freeIn, LAPTOP, liesIn, NOTCHED, overlap, STACKED, TEXTS, WIDE, windowOf,
+} from './core.fixture.ts';
 
 /** On a narrow window the text stands in the last pixels at the bottom. */
 const FOOT = 128;
@@ -52,7 +54,7 @@ describe('the folios behind', () => {
 
   it('have room to come up, but not out of the window or into the word above them', () => {
     for (const f of FRAMES) {
-      const roof = f.stacked ? stackOf(f.vw, f.vh).word.y + stackOf(f.vw, f.vh).word.h : 0;
+      const roof = f.stacked ? stackOf(f).word.y + stackOf(f).word.h : 0;
       for (const depth of depths) expect(folioAt(depth, f).y - headroomOf(depth, f)).toBeGreaterThanOrEqual(Math.min(roof, folioAt(depth, f).y));
       expect(headroomOf(1, f)).toBeGreaterThan(8);
     }
@@ -75,6 +77,15 @@ describe('a turned folio', () => {
       expect(folioAt(-1, f).y).toBeGreaterThan(f.vh * 0.9);
       expect(folioAt(-1.35, f).y).toBeGreaterThan(f.vh);
     }
+  });
+
+  it('is out of sight afterwards exactly where that is said of it', () => {
+    for (const f of [...FRAMES, ...NOTCHED]) expect(folioAt(-1, f).y > f.vh).toBe(leavesWindow(f));
+    expect([leavesWindow(frameOf(390, 844)), leavesWindow(LAPTOP)]).toEqual([true, false]);
+  });
+
+  it('is out of sight as well when it goes to the side', () => {
+    for (const f of FRAMES) expect(f.folio.x + f.folio.w - wayOut(f.folio)).toBeLessThan(0);
   });
 
   it('leaves the front place without a jump', () => {
@@ -110,6 +121,10 @@ describe('an opened picture', () => {
   it('can be seen in a small window that is about as wide as it is high', () => {
     const square = [frameOf(390, 480), ...WIDE.filter(tooSmall)];
     expect(failing(square, (f) => everyAspect((a) => openedPicture(a, f).w >= 80))).toEqual([]);
+  });
+
+  it('shows all its ruled lines', () => {
+    expect(failing(usable, (f) => everyAspect((a) => liesIn(openedPainting(a, f), windowOf(f))))).toEqual([]);
   });
 
   it('has grown together with its ruled lines', () => {
@@ -157,5 +172,45 @@ describe('the text about her', () => {
 
   it('keeps its page inside what her name stands around', () => {
     expect(always(({ back, front }) => liesIn(back, front))).toEqual([]);
+  });
+});
+
+describe('a window that the camera or a bar covers in part', () => {
+  it('keeps the painting in front in its free part', () => {
+    expect(failing(NOTCHED, (f) => everyAspect((a) => liesIn(paintingAt(f, a), freeIn(f))))).toEqual([]);
+  });
+
+  it('keeps the words at the bottom above the bar, and the painting above the words', () => {
+    const upright = NOTCHED.filter((f) => f.stacked);
+    expect(failing(upright, (f) => everyAspect((a) => {
+      const words = f.vh - f.safe.bottom - FOOT;
+      return wordsFrom(f, false) <= words && stackOf(f).lower.y + stackOf(f).lower.h <= words + 0.001 && paintingAt(f, a).y > f.safe.top;
+    }))).toEqual([]);
+  });
+
+  it('keeps an opened painting with its ruled lines free, and clear of the words', () => {
+    expect(failing(NOTCHED, (f) => everyAspect((a) =>
+      liesIn(openedPainting(a, f), freeIn(f)) && !crowdsText(openedPicture(a, f), f)))).toEqual([]);
+  });
+
+  it('leaves the words beside an opened painting as much room as without a camera, or nearly', () => {
+    for (const f of NOTCHED.filter((g) => !g.stacked)) {
+      const bare = openedPicture(1.25, frameOf(f.vw, f.vh));
+      expect(openedPicture(1.25, f).x - f.safe.left).toBeGreaterThan(bare.x * 0.8 - 1);
+    }
+  });
+
+  it('keeps the text about her in its free part, and the menu free', () => {
+    expect(failing(NOTCHED, (f) => TEXTS.every((text) => {
+      const { back, front } = aboutAt(f, text);
+      const menu = f.stacked
+        ? { x: 0, y: f.vh - f.safe.bottom - 48, w: f.vw, h: 48 }
+        : { x: f.vw - f.safe.right - 292, y: f.vh - f.safe.bottom - 46, w: 292, h: 46 };
+      return liesIn(back, freeIn(f)) && liesIn(back, front) && !overlap(back, menu);
+    }))).toEqual([]);
+  });
+
+  it('changes nothing where nothing is covered', () => {
+    expect(frameOf(1440, 900, { top: 0, right: 0, bottom: 0, left: 0 })).toEqual(LAPTOP);
   });
 });

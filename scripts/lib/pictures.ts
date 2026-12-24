@@ -13,9 +13,13 @@ import { fitInside, halfPixels, letterRect, letterWindow, shownRect, tidy } from
 import type { Rect } from './windows.ts';
 import type { WordSheet } from './words.ts';
 
-export const FILES = { card: 'card.webp', letters: 'letters.webp', full: 'full.webp', og: 'og.jpg' } as const;
+export const FILES = {
+  card: 'card.webp', small: 'small.webp', letters: 'letters.webp', full: 'full.webp', og: 'og.jpg',
+} as const;
 
 const CARD = { longest: 1200, quality: 82 };
+/** Always shown reduced or on a very dense screen, where a little less quality cannot be seen. */
+const SMALL = { longest: 900, quality: 76 };
 const FULL = { longest: 3400, quality: 80 };
 const LETTERS_QUALITY = 80;
 /** Just enough to give fine brush lines back the edge that reducing takes away. */
@@ -33,11 +37,11 @@ export interface WorkSource {
 
 type PixelSize = readonly [number, number];
 
-async function writeCard(picture: Pixels, shown: Rect, file: string): Promise<PixelSize> {
-  const size = fitInside(shown, CARD.longest);
+async function writeCard(picture: Pixels, shown: Rect, file: string, { longest, quality }: typeof CARD): Promise<PixelSize> {
+  const size = fitInside(shown, longest);
   const reduced = cut(picture, shown, size);
   const crisp = size.width < shown.width ? reduced.sharpen(LIGHTLY) : reduced;
-  await crisp.webp({ quality: CARD.quality, smartSubsample: true }).toFile(file);
+  await crisp.webp({ quality, smartSubsample: true }).toFile(file);
   return [size.width, size.height];
 }
 
@@ -61,7 +65,7 @@ async function seedOf(picture: Pixels, shown: Rect): Promise<string> {
   return seedText(data, size.width, size.height);
 }
 
-/** Makes the four pictures of a work in `folder` and returns its entry for the manifest. */
+/** Makes the pictures of a work in `folder` and returns its entry for the manifest. */
 export async function makeWork(source: WorkSource, sheet: WordSheet, folder: string): Promise<Work> {
   const { crop, colours: _colours, letters: _letters, pigments: _pigments, ...facts } = source.work;
   const picture = await decode(source.painting);
@@ -75,7 +79,8 @@ export async function makeWork(source: WorkSource, sheet: WordSheet, folder: str
   await mkdir(folder, { recursive: true });
   const og = { picture, shown, aspect, rects, letters: [left, right] as const, zoom: letters.zoom };
   const parts = [
-    writeCard(picture, shown, join(folder, FILES.card)),
+    writeCard(picture, shown, join(folder, FILES.card), CARD),
+    writeCard(picture, shown, join(folder, FILES.small), SMALL),
     writeFull(picture, shown, join(folder, FILES.full)),
     seedOf(picture, shown),
     writeLetters(picture, rects, join(folder, FILES.letters)),
@@ -83,7 +88,7 @@ export async function makeWork(source: WorkSource, sheet: WordSheet, folder: str
   ] as const;
   // When one part fails the others finish first, so that nothing is written after the clean-up.
   await Promise.allSettled(parts);
-  const [cardPixels, fullPixels, seed] = await Promise.all(parts);
+  const [cardPixels, smallPixels, fullPixels, seed] = await Promise.all(parts);
   const at = (name: string): string => `art/${source.slug}/${name}`;
   return {
     slug: source.slug,
@@ -91,8 +96,11 @@ export async function makeWork(source: WorkSource, sheet: WordSheet, folder: str
     colours,
     pigments,
     aspect,
-    files: { card: at(FILES.card), letters: at(FILES.letters), full: at(FILES.full), og: at(FILES.og) },
+    files: {
+      card: at(FILES.card), small: at(FILES.small), letters: at(FILES.letters), full: at(FILES.full), og: at(FILES.og),
+    },
     cardPixels,
+    smallPixels,
     fullPixels,
     letters: { zoom: letters.zoom, left, right },
     seed,

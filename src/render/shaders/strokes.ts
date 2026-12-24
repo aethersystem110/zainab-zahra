@@ -1,3 +1,4 @@
+import { FLOOD } from '../../core/ground.ts';
 import { COMMON, FULLSCREEN } from './common.ts';
 
 export const BRUSH_ROWS = 16;
@@ -41,8 +42,8 @@ void flood(out vec2 tail, out float len, out float wid, out float angle, out flo
   len = cell * (2.3 + 1.5 * g.y);
   wid = cell * (.5 + .42 * g.z + .5 * step(1.5, layer));
   tail = at - vec2(cos(angle), sin(angle)) * len * .5;
-  float birth = clamp(beyond(at) / (length(uRes) * .46), 0., 1.) * .6 + h.z * .13 + .06 * step(1.5, layer);
-  k = clamp((uF - birth) / .17, 0., 1.);
+  float birth = clamp(beyond(at) / (length(uRes) * ${FLOOD.reach}), 0., 1.) * ${FLOOD.spread} + h.z * ${FLOOD.scatter} + .06 * step(1.5, layer);
+  k = clamp((uF - birth) / ${FLOOD.landing}, 0., 1.);
   vRow = floor(h.w * ${BRUSH_ROWS}.);
   vTone = h.z;
   vDry = 0.;

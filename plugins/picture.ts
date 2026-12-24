@@ -1,3 +1,4 @@
+import { isLargerThanCard } from '../src/core/cards.ts';
 import type { Work } from '../src/core/types.ts';
 import type { PageData } from './page-list.ts';
 
@@ -24,9 +25,6 @@ export const letterStyle = ({ letters: { zoom, left, right } }: Work): string =>
     `--right-x:${tidy(right.u)}`,
     `--right-y:${tidy((1 + right.v) / 2)}`,
   ].join(';');
-
-/** A small detail of a painting can have so few pixels that the card already holds all of them. */
-export const isLargerThanCard = ({ fullPixels, cardPixels }: Work): boolean => fullPixels[0] > cardPixels[0];
 
 export interface Choice {
   readonly srcset: string;

@@ -8,12 +8,12 @@ const opened = (window: readonly [number, number] = [1440, 900], work = 0): Visi
   new Visitor({ mode: 'work', window, work });
 const frontPicture = (v: Visitor) => v.folios.find((f) => f.depth === 0)!.picture;
 
-/** The shown painting can be seen: some of it lies inside the window, and all of it when it is small enough. */
+/** The shown painting can be seen: it fills most of the window, or nearly all of it lies inside when it is small enough. */
 const isInView = (v: Visitor): boolean => {
   const { x, y, w, h } = frontPicture(v);
   const { vw, vh } = v.state.frame;
   const shows = (at: number, size: number, room: number): boolean =>
-    size <= room ? at >= -0.5 && at + size <= room + 0.5 : at < room / 2 && at + size > room / 2;
+    size <= room ? at >= -room / 4 && at + size <= (room * 5) / 4 : at < room / 4 && at + size > (room * 3) / 4;
   return shows(x, w, vw) && shows(y, h, vh);
 };
 

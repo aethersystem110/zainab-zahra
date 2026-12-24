@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { frameOf, openedPicture } from '../../src/core/layout.ts';
 import type { Rect } from '../../src/core/math.ts';
-import { FIT, followView, maxZoom, panBy, zoomAt, zoomedRect, type Bounds, type View } from '../../src/core/zoom.ts';
+import { carriedOver, FIT, followView, maxZoom, panBy, zoomAt, zoomedRect, type Bounds, type View } from '../../src/core/zoom.ts';
 import { allFinite, anyStep, ASPECTS, between, seeded } from './core.fixture.ts';
 
 const SIZES = [[280, 640], [390, 844], [844, 390], [1024, 768], [1024, 1366], [1440, 900], [2560, 1080], [5120, 2160]] as const;
@@ -12,11 +12,14 @@ const BOUNDS: readonly Bounds[] = SIZES.flatMap(([vw, vh]) =>
   }),
 );
 
-/** Along one direction: a small picture lies in the window, a large one covers it. */
-const isKept = (start: number, size: number, room: number): boolean =>
-  size <= room ? start >= -0.001 && start + size <= room + 0.001 : start <= 0.001 && start + size >= room - 0.001;
-const atEdge = (start: number, size: number, room: number): boolean =>
-  Math.min(Math.abs(start), Math.abs(start + size - room)) < 0.001;
+/** Along one direction: a small picture lies in the window, a large one covers it, but for a quarter of the window. */
+const isKept = (start: number, size: number, room: number): boolean => {
+  const air = room / 4;
+  return size <= room ? start >= -air && start + size <= room + air : start <= air && start + size >= room - air;
+};
+/** It can go no further that way: another push does not move it. */
+const atEdge = (view: View, bounds: Bounds, way: 'x' | 'y'): boolean =>
+  [-9, 9].some((by) => panBy(view, way === 'x' ? by : 0, way === 'y' ? by : 0, bounds)[way] === view[way]);
 
 const play = (bounds: Bounds, seed: number, seen: (before: View, after: View, x: number, y: number, factor: number) => void): View => {
   const random = seeded(seed);
@@ -54,12 +57,21 @@ describe('coming closer', () => {
         const [a, b] = [zoomedRect(bounds.rect, before), zoomedRect(bounds.rect, after)];
         const slipX = Math.abs(b.x + ((x - a.x) / a.w) * b.w - x);
         const slipY = Math.abs(b.y + ((y - a.y) / a.h) * b.h - y);
-        expect(slipX < 0.001 || atEdge(b.x, b.w, bounds.vw)).toBe(true);
-        expect(slipY < 0.001 || atEdge(b.y, b.h, bounds.vh)).toBe(true);
+        expect(slipX < 0.001 || atEdge(after, bounds, 'x')).toBe(true);
+        expect(slipY < 0.001 || atEdge(after, bounds, 'y')).toBe(true);
         exact += slipX < 0.001 && slipY < 0.001 ? 1 : 0;
       });
       expect(exact).toBeGreaterThan(5);
     });
+  });
+
+  it('holds the middle of the picture still from the first step to the last, wherever the picture lies', () => {
+    for (const bounds of BOUNDS) {
+      const middle = [bounds.rect.x + bounds.rect.w / 2, bounds.rect.y + bounds.rect.h / 2] as const;
+      let view = FIT;
+      for (let i = 0; i < 40; i++) view = zoomAt(view, 1.05, ...middle, bounds);
+      expect([view.x, view.y]).toEqual([expect.closeTo(0, 6), expect.closeTo(0, 6)]);
+    }
   });
 
   it('goes at least three times closer on every window, and not beyond 24 times', () => {
@@ -100,5 +112,23 @@ describe('the eye following the view', () => {
       }
       expect(view).toBe(target);
     });
+  });
+});
+
+describe('a window that changes its size', () => {
+  it('leaves an enlarged picture as large as it was, with the same spot in the middle, as far as that is possible', () => {
+    BOUNDS.forEach((was, seed) => {
+      const now = BOUNDS.find((b) => b.vw === was.vh && b.vh === was.vw && Math.abs(b.rect.h / b.rect.w - was.rect.h / was.rect.w) < 1e-9) ??
+        { ...was, vw: was.vw * 0.8, vh: was.vh * 1.1 };
+      const view = play(was, 500 + seed, () => {});
+      const [before, after] = [zoomedRect(was.rect, view), zoomedRect(now.rect, carriedOver(view, was, now))];
+      expect(isKept(after.x, after.w, now.vw) && isKept(after.y, after.h, now.vh)).toBe(true);
+      const zoom = before.w / now.rect.w;
+      if (view.zoom > 1 && zoom > 1 && zoom < now.max) expect(after.w).toBeCloseTo(before.w, 6);
+    });
+  });
+
+  it('shows a whole picture whole', () => {
+    for (const bounds of BOUNDS) expect(carriedOver(FIT, bounds, { ...bounds, vw: 500, vh: 700 })).toBe(FIT);
   });
 });

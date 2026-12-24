@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   BANK_CARD, bankCardOutline, guessPixelsPerMm, lifeSizeRect, scaleBar, validCalibration,
 } from '../../src/core/measure.ts';
-import { failing, FRAMES, liesIn, nameOf, overlap, windowOf } from './core.fixture.ts';
+import { frameOf, type Frame } from '../../src/core/layout.ts';
+import type { Rect } from '../../src/core/math.ts';
+import { failing, FRAMES, freeIn, liesIn, NOTCHED, overlap, windowOf } from './core.fixture.ts';
 
 /** Millimetres, from a small leaf to a wall painting. */
 const SHEETS = [[43, 59], [101, 129], [181, 243], [320, 285], [900, 1400]].map(([width, height]) => ({ width: width!, height: height! }));
@@ -32,9 +34,17 @@ describe('a measured screen', () => {
   });
 
   it('is guessed within the possible range before that', () => {
-    for (const { vw } of FRAMES) {
-      for (const coarse of [true, false]) expect(validCalibration(String(guessPixelsPerMm(coarse, vw)))).not.toBeNull();
+    for (const { vw, vh } of FRAMES) {
+      for (const coarse of [true, false]) expect(validCalibration(String(guessPixelsPerMm(coarse, vw, vh)))).not.toBeNull();
     }
+  });
+
+  it('is guessed the same for a phone or tablet whichever way it is held', () => {
+    for (const [short, long] of [[320, 568], [390, 844], [430, 932], [768, 1024], [1024, 1366]] as const) {
+      expect(guessPixelsPerMm(true, short, long)).toBe(guessPixelsPerMm(true, long, short));
+    }
+    expect(guessPixelsPerMm(true, 390, 844)).toBeGreaterThan(guessPixelsPerMm(true, 820, 1180));
+    expect(guessPixelsPerMm(true, 820, 1180)).toBeGreaterThan(guessPixelsPerMm(false, 390, 844));
   });
 });
 
@@ -42,7 +52,7 @@ describe('the real size', () => {
   it('is the real size, on every window', () => {
     for (const f of FRAMES) {
       for (const sheet of SHEETS) {
-        const r = lifeSizeRect(sheet, 4.25, f.vw, f.vh);
+        const r = lifeSizeRect(sheet, 4.25, f);
         expect([r.w / 4.25, r.h / 4.25]).toEqual([expect.closeTo(sheet.width, 9), expect.closeTo(sheet.height, 9)]);
         expect(r.y * 2 + r.h).toBeCloseTo(f.vh, 6);
       }
@@ -51,39 +61,66 @@ describe('the real size', () => {
 
   it('keeps a picture that fits inside the window', () => {
     expect(failing(FRAMES, (f) => SHEETS.every((sheet) => {
-      const r = lifeSizeRect(sheet, guessPixelsPerMm(f.stacked, f.vw), f.vw, f.vh);
+      const r = lifeSizeRect(sheet, guessPixelsPerMm(f.stacked, f.vw, f.vh), f);
       return r.w > f.vw || r.h > f.vh || liesIn(r, windowOf(f));
     }))).toEqual([]);
   });
 });
 
 describe('the bank card', () => {
-  const cardFor = (f: (typeof FRAMES)[number], sheet: (typeof SHEETS)[number]) => {
-    const ppm = guessPixelsPerMm(f.stacked, f.vw);
-    const picture = lifeSizeRect(sheet, ppm, f.vw, f.vh);
-    return { ppm, picture, card: bankCardOutline(picture, ppm, f.vw, f.vh) };
-  };
+  const EVERY = [...FRAMES, ...NOTCHED];
+  /** The words and buttons of the opened view: Close above; dabs, facts and buttons below. */
+  const [ABOVE, BELOW] = [56, 112];
 
-  it('is as large as a real card, or as its short side on a phone', () => {
-    for (const f of FRAMES) {
-      const { ppm, card } = cardFor(f, SHEETS[0]!);
-      expect(card.rect.w / ppm).toBeCloseTo(card.mm, 9);
-      expect(card.mm).toBe(card.short ? BANK_CARD.h : BANK_CARD.w);
-    }
+  interface Laid {
+    readonly ppm: number;
+    readonly picture: Rect;
+    readonly card: ReturnType<typeof bankCardOutline>;
+  }
+
+  const laid = (f: Frame, sheet: (typeof SHEETS)[number], coarse = f.stacked || f.low): Laid => {
+    const ppm = guessPixelsPerMm(coarse, f.vw, f.vh);
+    const picture = lifeSizeRect(sheet, ppm, f);
+    return { ppm, picture, card: bankCardOutline(picture, ppm, f) };
+  };
+  const always = (frames: readonly Frame[], holds: (all: Laid, f: Frame) => boolean): readonly string[] =>
+    failing(frames, (f) => SHEETS.every((sheet) => [true, false].every((coarse) => holds(laid(f, sheet, coarse), f))));
+
+  it('is as large as a real card, or as its short side', () => {
+    expect(always(EVERY, ({ ppm, card }) =>
+      Math.abs(card.rect.w / ppm - card.mm) < 1e-9 && card.mm === (card.short ? BANK_CARD.h : BANK_CARD.w) &&
+      (card.short || Math.abs(card.rect.h / ppm - BANK_CARD.h) < 1e-9))).toEqual([]);
   });
 
   it('lies inside every window that is as wide as the short side of a card', () => {
-    const wideEnough = FRAMES.filter((f) => f.vw >= BANK_CARD.h * guessPixelsPerMm(f.stacked, f.vw));
-    expect(failing(wideEnough, (f) => SHEETS.every((s) => liesIn(cardFor(f, s).card.rect, windowOf(f))))).toEqual([]);
+    const wideEnough = EVERY.filter((f) => f.vw >= 6.05 * BANK_CARD.h);
+    expect(always(wideEnough, ({ card }, f) => liesIn(card.rect, windowOf(f)))).toEqual([]);
   });
 
-  it('lies beside the picture whenever the picture has moved aside for it', () => {
-    for (const f of FRAMES) {
-      for (const sheet of SHEETS) {
-        const { picture, card } = cardFor(f, sheet);
-        const moved = Math.abs(picture.x * 2 + picture.w - f.vw) > 1;
-        if (moved) expect(overlap(picture, card.rect), nameOf(f)).toBe(false);
-      }
-    }
+  it('is whole only where it leaves the painting and every button alone', () => {
+    expect(always(EVERY, ({ picture, card }, f) => card.short || (
+      !overlap(picture, card.rect) && card.rect.y >= f.safe.top + ABOVE - 0.001 &&
+      card.rect.y + card.rect.h <= f.vh - f.safe.bottom - BELOW + 0.001 && liesIn(card.rect, freeIn(f))
+    ))).toEqual([]);
+  });
+
+  it('shows its short side clear of the buttons: above them, or in the corner where the words stood', () => {
+    expect(always(EVERY.filter((f) => f.vw >= 640 || f.stacked), ({ card }, f) => {
+      if (!card.short) return true;
+      const buttons = f.stacked
+        ? { x: 0, y: f.vh - f.safe.bottom - 48, w: f.vw, h: 48 }
+        : { x: f.vw - f.safe.right - 190, y: f.vh - f.safe.bottom - 80, w: 190, h: 80 };
+      return !overlap(card.rect, buttons) && card.rect.y >= f.safe.top + ABOVE;
+    })).toEqual([]);
+  });
+
+  it('lies beside a small painting, and above a wider one, whole or in part', () => {
+    const tablet = frameOf(820, 1180);
+    const [narrow, wide, high] = [[43, 59], [110, 60], [101, 129]].map(([width, height]) =>
+      laid(tablet, { width: width!, height: height! }, true)) as [Laid, Laid, Laid];
+    expect(narrow.card.short).toBe(false);
+    expect(narrow.card.rect.x).toBeGreaterThan(narrow.picture.x + narrow.picture.w);
+    expect([wide.card.short, high.card.short]).toEqual([false, true]);
+    for (const { card, picture } of [wide, high]) expect(card.rect.y + card.rect.h).toBeLessThan(picture.y);
   });
 });

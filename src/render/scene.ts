@@ -19,6 +19,8 @@ export interface PageDraw extends Ink {
   readonly front: Rect;
   /** 0 = her name is large, at the deck. 1 = it is small, in the corner. */
   readonly corner: number;
+  /** How much of the painting shows inside the letters. */
+  readonly filled: number;
 }
 
 export interface FolioPaint extends Ink {
@@ -45,6 +47,8 @@ export interface SceneDraw {
   /** The page whose paint is landing, or that the pointer uncovers. */
   readonly to: PageDraw | null;
   readonly f: number;
+  /** How much of her name is written: 0 = nothing, 1 = the letters have their full weight. */
+  readonly written: number;
   /** The strokes fly outwards from here. */
   readonly source: Rect;
   readonly trail: Trail | null;

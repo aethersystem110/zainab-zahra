@@ -38,6 +38,14 @@ export interface Only {
   readonly amount: number;
 }
 
+/** A way or a speed on the screen, in CSS pixels or CSS pixels a second. */
+export interface Way {
+  readonly x: number;
+  readonly y: number;
+}
+
+export const NO_WAY: Way = { x: 0, y: 0 };
+
 export interface AppState {
   readonly works: readonly Work[];
   readonly frame: Frame;
@@ -57,6 +65,15 @@ export interface AppState {
   readonly open: Spring;
   /** How far a visitor has pushed an opened painting away; at 1 it goes back to its folio. */
   readonly away: number;
+  /** A hand holds it there. Only when it lets go the painting springs back. */
+  readonly gripped: boolean;
+  /** How far one finger has pulled it from its place. */
+  readonly pulled: Way;
+  /** How fast an enlarged painting goes on after it was thrown. */
+  readonly glide: Way;
+  /** The hand turns the deck sideways, and how much of that the folios show: 0 = they fall, 1 = they go aside with it. */
+  readonly sideways: boolean;
+  readonly aside: number;
   /** 0 = the painting, 1 = the back of the folio. */
   readonly turned: Spring;
   /** The folio with the text about her on its back. */
@@ -69,7 +86,7 @@ export interface AppState {
   readonly life: Spring;
   readonly lifeSize: boolean;
   /** How far a visitor has moved a painting that is larger than the screen at its real size. */
-  readonly lifeShift: { readonly x: number; readonly y: number };
+  readonly lifeShift: Way;
   readonly pixelsPerMm: number;
   readonly view: View;
   readonly viewTarget: View;
@@ -83,6 +100,10 @@ export interface AppState {
   readonly lensOn: boolean;
   /** How finely each visible folio is painted, by slot. */
   readonly detail: ReadonlyMap<number, number>;
+  /** How much of her name is written. Its letters may arrive after the page. */
+  readonly written: number;
+  /** How much of the painting shows inside the letters, by slot. */
+  readonly filled: ReadonlyMap<number, number>;
   /** How much of the full scan is mixed into the front painting. */
   readonly scan: number;
   readonly only: Only;
@@ -123,13 +144,18 @@ export const startState = ({ works, frame, calm, mode, work, pixelsPerMm }: Star
   intro: calm || mode !== 'deck' ? INTRO_DONE : INTRO_START,
   open: mode === 'work' ? FULL : REST,
   away: 0,
+  gripped: false,
+  pulled: NO_WAY,
+  glide: NO_WAY,
+  sideways: false,
+  aside: 0,
   turned: mode === 'about' ? FULL : REST,
   turnedSlot: work,
   aboutHeight: Infinity,
   squared: REST,
   life: REST,
   lifeSize: false,
-  lifeShift: { x: 0, y: 0 },
+  lifeShift: NO_WAY,
   pixelsPerMm,
   view: FIT,
   viewTarget: FIT,
@@ -140,6 +166,8 @@ export const startState = ({ works, frame, calm, mode, work, pixelsPerMm }: Star
   lens: { u: 0.5, v: 0.5, amount: 0 },
   lensOn: false,
   detail: new Map(),
+  written: 0,
+  filled: new Map(),
   scan: 0,
   only: { asked: null, since: 0, kept: null, lab: null, amount: 0 },
   onlyHex: null,

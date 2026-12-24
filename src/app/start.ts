@@ -1,5 +1,5 @@
 import { guessPixelsPerMm, validCalibration } from '../core/measure.ts';
-import { frameOf, type Frame } from '../core/layout.ts';
+import { frameOf, type Frame, type Insets } from '../core/layout.ts';
 import type { WordSheet } from '../core/name.ts';
 import type { Site, Work } from '../core/types.ts';
 import { listenToKeys } from '../input/keys.ts';
@@ -9,6 +9,7 @@ import type { Gl } from '../render/gl.ts';
 import { roomFor } from '../render/room.ts';
 import { createStage, type Stage } from '../render/stage.ts';
 import { createRouter } from '../router.ts';
+import { make } from '../ui/dom.ts';
 import { createInterface } from '../ui/interface.ts';
 import { createList } from '../ui/list.ts';
 import * as act from './actions.ts';
@@ -65,7 +66,7 @@ const firstState = (works: readonly Work[], frame: Frame): AppState => {
     calm: matchMedia('(prefers-reduced-motion: reduce)').matches,
     mode,
     work: Math.max(0, index),
-    pixelsPerMm: remembered() ?? guessPixelsPerMm(byTouch(), innerWidth),
+    pixelsPerMm: remembered() ?? guessPixelsPerMm(byTouch(), frame.vw, frame.vh),
   });
 };
 
@@ -116,7 +117,8 @@ const connect = (all: Ingredients, machine: Machine, canvas: HTMLCanvasElement):
   const router = createRouter(machine, site, base);
   let mode: Mode = machine.state().mode;
   let returnTo: HTMLElement | null = null;
-  const ui = createInterface(need('#ui', HTMLElement), all, {
+  const words = need('#ui', HTMLElement);
+  const ui = createInterface(words, all, {
     onFilter: (filter) => machine.send((s) => act.pickFilter(s, filter)),
     onClose: () => machine.send(act.close),
     onStep: (by) => machine.send((s) => act.step(s, by, performance.now())),
@@ -131,7 +133,7 @@ const connect = (all: Ingredients, machine: Machine, canvas: HTMLCanvasElement):
   });
   listenToWheel(machine);
   listenToKeys(machine);
-  listenToPointer(canvas, machine);
+  listenToPointer(canvas, words, machine);
   listenToLinks(machine);
   const list = createList(main, machine.state().works, (work) => machine.send((s) => act.goToWork(s, work)));
   const after = (state: AppState, folios: ReturnType<Machine['folios']>): void => {
@@ -175,9 +177,19 @@ const listenToLinks = (machine: Machine): void => {
   });
 };
 
+/** What the camera and the bars of a phone cover, as app.css knows it. */
+const insetsNow = (): Insets => {
+  const style = getComputedStyle(document.documentElement);
+  const at = (side: keyof Insets): number => Number.parseFloat(style.getPropertyValue(`--safe-${side}`)) || 0;
+  return { top: at('top'), right: at('right'), bottom: at('bottom'), left: at('left') };
+};
+
 /** The canvas always covers the window; its own size is right even while a phone's toolbars move. */
 const frameNow = (canvas: HTMLCanvasElement): Frame =>
-  frameOf(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight);
+  frameOf(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight, insetsNow());
+
+const sameSize = (a: Frame, b: Frame): boolean =>
+  a.vw === b.vw && a.vh === b.vh && String(Object.values(a.safe)) === String(Object.values(b.safe));
 
 /** How long a device may keep the graphics card to itself while someone is looking. */
 const PATIENCE_MS = 5000;
@@ -218,8 +230,7 @@ const watchWindow = (canvas: HTMLCanvasElement, machine: Machine, fit: () => voi
   let ratio = devicePixelRatio;
   const follow = (): void => {
     const frame = frameNow(canvas);
-    const old = machine.state().frame;
-    if (canvas.hidden || (frame.vw === old.vw && frame.vh === old.vh && ratio === devicePixelRatio)) return;
+    if (canvas.hidden || (sameSize(frame, machine.state().frame) && ratio === devicePixelRatio)) return;
     ratio = devicePixelRatio;
     machine.send((s) => act.resize(s, frame));
     fit();
@@ -233,7 +244,12 @@ const watchWindow = (canvas: HTMLCanvasElement, machine: Machine, fit: () => voi
       watchScreen();
     }, { once: true });
   };
-  new ResizeObserver(follow).observe(canvas);
+  // turned by half, a phone keeps the size of its window, but the camera is on the other side
+  const covered = make('i', { class: 'covered', 'aria-hidden': 'true' });
+  document.body.append(covered);
+  const observer = new ResizeObserver(follow);
+  observer.observe(canvas);
+  observer.observe(covered);
   watchScreen();
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   motion.addEventListener('change', () => machine.send((s) => ({ ...s, calm: motion.matches })));
@@ -261,7 +277,7 @@ export const startApp = (all: Ingredients): Machine => {
     measure();
   });
   const lose = (): void => {
-    stage?.store.end();
+    stage?.end();
     machine.use(null);
   };
   survive(canvas, { lose, build, giveUp: all.onFailure });

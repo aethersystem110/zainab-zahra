@@ -83,10 +83,11 @@ describe('a build', () => {
     expect(one).not.toHaveProperty('crop');
     expect(one.title).toBe(WORK.title);
     expect(one.files).toEqual({
-      card: 'art/one/card.webp', letters: 'art/one/letters.webp', full: 'art/one/full.webp', og: 'art/one/og.jpg',
+      card: 'art/one/card.webp', small: 'art/one/small.webp', letters: 'art/one/letters.webp', full: 'art/one/full.webp', og: 'art/one/og.jpg',
     });
     expect(one.aspect).toBeCloseTo(1400 / 800, 5);
     expect(one.cardPixels).toEqual([686, 1200]);
+    expect(one.smallPixels).toEqual([514, 900]);
     expect(one.fullPixels).toEqual([800, 1400]);
     expect(two.aspect).toBeCloseTo(1.4, 5);
     expect(Buffer.from(one.seed, 'base64')).toHaveLength(SEED_W * SEED_H * 3);
@@ -97,6 +98,7 @@ describe('a build', () => {
       return [width, height];
     };
     expect(await sizeOf(one.files.card)).toEqual(one.cardPixels);
+    expect(await sizeOf(one.files.small)).toEqual(one.smallPixels);
     expect(await sizeOf(one.files.full)).toEqual(one.fullPixels);
     // 3 / 5 and 1.5 / 5 of the shown width of 800.
     expect(await sizeOf(one.files.letters)).toEqual([480, 480]);

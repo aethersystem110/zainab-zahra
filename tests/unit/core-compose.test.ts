@@ -135,6 +135,20 @@ describe('opening and turning over', () => {
     }
   });
 
+  it('paints the next picture on the page while the one in front leaves, and takes it back the same way', () => {
+    const at = (x: number, open = 1): FolioDraw => {
+      const deck: Deck = { ...deckAt(0), pos: { x, v: 0 }, tails: deckAt(x).tails };
+      return composeFolios(poseWith({ deck, open })).find((f) => f.slot === 1)!;
+    };
+    const shares = Array.from({ length: 41 }, (_, i) => at(i / 40).come);
+    expect([shares[0], at(0).alpha, shares[40], at(1).alpha]).toEqual([0, 0, 1, 1]);
+    shares.forEach((share, i) => i > 0 && expect(share).toBeGreaterThanOrEqual(shares[i - 1]!));
+    // no step is large enough to look like a cut
+    expect(Math.max(...shares.map((share, i) => share - (shares[i - 1] ?? 0)))).toBeLessThan(0.06);
+    // on the deck it is always there
+    for (const x of [0, 0.2, 0.7, 1]) expect(at(x, 0).come).toBe(1);
+  });
+
   it('lets a turned picture leave the window completely, however large it is', () => {
     for (const frame of MOVED) {
       for (const zoom of [1, 6, 24]) {
@@ -167,7 +181,7 @@ describe('opening and turning over', () => {
         lifts: new Map([[1, random()], [2, random()]]),
       }));
       expect(allFinite(folios)).toBe(true);
-      expect(folios.every((f) => [f.alpha, f.paperAlpha, f.visible].every((v) => v >= 0 && v <= 1))).toBe(true);
+      expect(folios.every((f) => [f.alpha, f.come, f.paperAlpha, f.visible].every((v) => v >= 0 && v <= 1))).toBe(true);
     }
   });
 });
@@ -229,6 +243,14 @@ describe('pointing at the deck', () => {
     expect(folioUnder(folios, paper.x + 2, paper.y + 2)).toMatchObject({ folio: { depth: 0 }, onPicture: false });
     expect(folioUnder(folios, middle, paper.y - 5)).toMatchObject({ folio: { depth: 1 } });
     expect(folioUnder(folios, 3, 3)).toBeNull();
+  });
+
+  it('does not find a picture of which less than half has been painted', () => {
+    const deck: Deck = { ...deckAt(0), pos: { x: 0.3, v: 0 }, tails: deckAt(0.3).tails };
+    const folios = composeFolios(poseWith({ deck, open: 1 }));
+    const { picture, come } = folios.find((f) => f.slot === 1)!;
+    expect(come > 0 && come < 0.5).toBe(true);
+    expect(folioUnder(folios, picture.x + picture.w / 2, picture.y + 3)).toBeNull();
   });
 });
 

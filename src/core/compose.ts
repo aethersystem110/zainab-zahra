@@ -1,6 +1,8 @@
 import { depthOf, type Deck } from './deck.ts';
 import type { Ground } from './ground.ts';
-import { DEPTH, fadeAt, folioAt, framed, headroomOf, lineOf, openedPicture, pictureOn, type Frame } from './layout.ts';
+import {
+  DEPTH, fadeAt, folioAt, framed, headroomOf, leavesWindow, lineOf, openedPicture, pictureOn, wayOut, type Frame,
+} from './layout.ts';
 import { clamp, easeOut, lerp, lerpRect, mod, smoothstep, type Rect } from './math.ts';
 import { depthLimit, workAt, type Sequence } from './sequence.ts';
 import type { Script } from './types.ts';
@@ -16,6 +18,8 @@ export interface FolioDraw {
   readonly paperAlpha: number;
   readonly picture: Rect;
   readonly alpha: number;
+  /** How much of it has been painted on the page: below 1 while it comes out of it. */
+  readonly come: number;
   readonly bend: number;
   readonly tilt: readonly [number, number];
   /** 0 = the painting faces us, 1 = the back does. */
@@ -24,6 +28,8 @@ export interface FolioDraw {
   readonly visible: number;
   /** From here down the folio in front hides it. Null when none does. */
   readonly bottom: number | null;
+  /** It goes to the side with a finger, so what lies behind it comes to light all at once. */
+  readonly uncovers: boolean;
 }
 
 export interface Pose {
@@ -52,11 +58,15 @@ export interface Pose {
   /** How far the pointer has lifted each folio behind, from 0 to 1, by slot. */
   readonly lifts: ReadonlyMap<number, number>;
   readonly tilt: readonly [number, number];
+  /** 0 = turned folios fall, 1 = they go to the side with a finger. */
+  readonly aside: number;
+  /** How far a finger has pulled the opened painting from its place. */
+  readonly pulled: { readonly x: number; readonly y: number };
 }
 
 export const scriptOf = (slot: number): Script => (mod(slot, 2) === 0 ? 'latin' : 'urdu');
 
-const shifted = (r: Rect, dy: number): Rect => ({ ...r, y: r.y + dy });
+const shifted = (r: Rect, dy: number, dx = 0): Rect => ({ ...r, x: r.x + dx, y: r.y + dy });
 
 type Lifting = Pick<Pose, 'frame' | 'lifts'>;
 
@@ -70,7 +80,8 @@ const liftOf = ({ frame, lifts }: Lifting, slot: number, depth: number): number 
 const covered = (folios: readonly FolioDraw[]): readonly FolioDraw[] =>
   folios.map((folio, i) => {
     const nearer = folios[i + 1];
-    const covers = nearer && folio.depth > 0.02 && nearer.alpha >= 1 && nearer.paperAlpha >= 1;
+    const covers = nearer && !nearer.uncovers && folio.depth > 0.02
+      && nearer.alpha >= 1 && nearer.come >= 1 && nearer.paperAlpha >= 1;
     if (!covers) return { ...folio, visible: 1, bottom: null };
     const slack = 0.05 + Math.abs(folio.bend) * 0.1;
     const visible = clamp((nearer.paper.y - folio.paper.y) / folio.paper.h + slack, 0, 1);
@@ -98,13 +109,17 @@ const openedAt = (pose: Pose, work: number, depth: number): Rect => {
   const lifeRect = life > 0 ? pose.lifeRectOf(work) : null;
   const real = lifeRect ? lerpRect(rest, lifeRect, life) : rest;
   if (depth >= 0) return scaled(real, 1 - 0.16 * Math.min(depth, 1));
-  // far enough down that nothing of it shows, however large it is
-  const away = frame.vh * 1.06 - real.y + real.h * 0.1;
-  return scaled(real, 1 - 0.2 * depth, -depth * away);
+  // far enough down that nothing of it shows, however large it is, and none of its ruled lines
+  const away = frame.vh * 1.06 - real.y + real.h * 0.13;
+  const fallen = scaled(real, 1 - 0.2 * depth, -depth * away);
+  return pose.aside > 0 ? lerpRect(fallen, shifted(real, 0, depth * wayOut(real)), pose.aside) : fallen;
 };
 
 /** An opening folio leaves its paper only after the ones behind have squared up under it. */
 const PILED = 0.5;
+
+/** Where the next painting is when its first dab lands, and when it is all there. */
+const COME = { first: 0.93, whole: 0.35 } as const;
 
 const introShift = (pose: Pose, depth: number): number => {
   if (pose.intro >= 1) return 0;
@@ -122,6 +137,9 @@ const alone = ({ deck, sequence }: Pose, slot: number, depth: number): number =>
 const shareOfPage = ({ from, to, f }: Ground, slot: number): number =>
   (slot === from ? 1 - f : 0) + (slot === to ? f : 0);
 
+/** True for a folio that a finger pushes to the side, out of the window, or brings back from there. */
+const goesAside = ({ aside, frame }: Pose, depth: number): boolean => aside > 0 && depth < 0 && leavesWindow(frame);
+
 /** How much of a folio's margin has become the page: all of it in front, as soon as the page has its colour. */
 const bareAt = ({ ground, intro }: Pose, slot: number, depth: number): number =>
   Math.min(
@@ -130,20 +148,34 @@ const bareAt = ({ ground, intro }: Pose, slot: number, depth: number): number =>
     smoothstep(0.6, 0.9, intro),
   );
 
+/**
+ * The part of a sheet that shows: in front only the ruled lines are left of it. One that goes to the side is a whole
+ * sheet again, because what it hides comes to light behind its edge. Only its head comes up slowly, for there
+ * the next folio shows already.
+ */
+const paperOf = (pose: Pose, slot: number, depth: number, sheet: Rect, lines: Rect): Rect => {
+  const lies = lerpRect(sheet, lines, bareAt(pose, slot, depth));
+  if (!goesAside(pose, depth)) return lies;
+  const head = lerp(lines.y, sheet.y, smoothstep(0, 0.16, -depth));
+  return lerpRect(lies, { ...sheet, y: head, h: sheet.y + sheet.h - head }, pose.aside);
+};
+
 /** Where the sheet lies. Once they are one pile, the folios behind lie under the painting in front. */
 const sheetAt = (pose: Pose, slot: number, depth: number): Rect => {
   const { frame, open, turned, squared } = pose;
   const pile = Math.max(squared, smoothstep(0, PILED, open), smoothstep(0, 0.6, turned));
   const sunk = pile * clamp(depth, 0, 1) * frame.head * frame.folio.h;
   const fallen = depth < 0 ? Math.max(open, turned, squared) * frame.vh * 0.12 * -depth : 0;
-  return shifted(folioAt(depth, frame, 1 - pile), sunk + fallen - liftOf(pose, slot, depth) + introShift(pose, depth));
+  const lies = shifted(folioAt(depth, frame, 1 - pile), sunk + fallen - liftOf(pose, slot, depth) + introShift(pose, depth));
+  if (!goesAside(pose, depth)) return lies;
+  return lerpRect(lies, shifted(frame.folio, 0, depth * wayOut(frame.folio)), pose.aside);
 };
 
-/** While paintings are open the next one comes out of the page; it does not stand there all at once. */
-const shownAt = ({ open, turned }: Pose, depth: number): number => {
-  if (depth <= 0.5) return 1;
+/** While paintings are open the next one is painted on the page, dab by dab. It does not stand there all at once. */
+const comeAt = ({ open, turned }: Pose, depth: number): number => {
+  if (depth <= COME.whole) return 1;
   if (turned >= 0.6) return 0;
-  return open >= PILED ? 1 - smoothstep(0.62, 0.97, depth) : 1;
+  return open >= PILED ? clamp((COME.first - depth) / (COME.first - COME.whole), 0, 1) : 1;
 };
 
 const folioPose = (pose: Pose, slot: number, limit: number): FolioDraw | null => {
@@ -153,10 +185,13 @@ const folioPose = (pose: Pose, slot: number, limit: number): FolioDraw | null =>
   if (depth > last || depth < -1.35) return null;
   const work = workAt(pose.sequence, slot);
   const sheet = sheetAt(pose, slot, depth);
+  const come = comeAt(pose, depth);
   const mounted = pictureOn(sheet, pose.aspects[work]!, frame.head);
   const lines = framed(mounted, (lineOf(frame) * sheet.w) / frame.folio.w);
-  const paper = lerpRect(sheet, lines, bareAt(pose, slot, depth));
-  const opened = lerpRect(mounted, openedAt(pose, work, depth), open);
+  const paper = paperOf(pose, slot, depth, sheet, lines);
+  // the painting that a finger pulls away stays under it
+  const pull = Math.max(0, 1 - Math.abs(depth));
+  const opened = shifted(lerpRect(mounted, openedAt(pose, work, depth), open), pose.pulled.y * pull, pose.pulled.x * pull);
   const turned = slot === pose.turnedSlot ? pose.turned : 0;
   // the text about her needs another place than the painting on the other side
   const over = smoothstep(0, 1, turned);
@@ -170,12 +205,14 @@ const folioPose = (pose: Pose, slot: number, limit: number): FolioDraw | null =>
     paper: sheetNow,
     paperAlpha: 1 - smoothstep(PILED, 0.95, open),
     picture: pictureNow,
-    alpha: fade * shownAt(pose, depth) * alone(pose, slot, depth),
-    bend: clamp(deck.pos.v * 0.15, -1, 1) * (depth < 0 ? 1.3 : 1) * (1 - 0.6 * open),
+    alpha: come === 0 ? 0 : fade * alone(pose, slot, depth),
+    come,
+    bend: clamp(deck.pos.v * 0.15, -1, 1) * (depth < 0 ? 1.3 : 1) * (1 - 0.6 * open) * (1 - pose.aside),
     tilt: [pose.tilt[0] * lean, pose.tilt[1] * lean],
     turned,
     visible: 1,
     bottom: null,
+    uncovers: goesAside(pose, depth),
   };
 };
 
@@ -193,7 +230,7 @@ export const folioUnder = (
 ): { readonly folio: FolioDraw; readonly onPicture: boolean } | null => {
   const within = (r: Rect): boolean => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
   for (const folio of [...folios].reverse()) {
-    if (folio.alpha < 0.5 || (folio.bottom !== null && y >= folio.bottom)) continue;
+    if (Math.min(folio.alpha, folio.come) < 0.5 || (folio.bottom !== null && y >= folio.bottom)) continue;
     if (within(folio.picture)) return { folio, onPicture: true };
     if (folio.paperAlpha > 0.5 && within(folio.paper)) return { folio, onPicture: false };
   }

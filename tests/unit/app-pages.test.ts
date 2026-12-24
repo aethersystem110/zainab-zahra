@@ -20,12 +20,15 @@ const cut = (before: Shares, after: Shares): number =>
 /** The largest change of the page between two frames while something is done to it. */
 const largestCut = (v: Visitor, frames: number, does: (i: number) => void = () => undefined): number => {
   let [largest, before] = [0, sharesOf(v)];
+  v.onFrame = () => {
+    const after = sharesOf(v);
+    [largest, before] = [Math.max(largest, cut(before, after)), after];
+  };
   for (let i = 0; i < frames; i += 1) {
     does(i);
     v.frame();
-    const after = sharesOf(v);
-    [largest, before] = [Math.max(largest, cut(before, after)), after];
   }
+  v.onFrame = () => undefined;
   return largest;
 };
 

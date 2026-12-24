@@ -23,22 +23,30 @@ export const spotAt = (state: AppState, folios: readonly FolioDraw[], x: number,
   return { on: 'front', u: (x - r.x) / r.w, v: (y - r.y) / r.h };
 };
 
-/** A mouse moves over the deck: the folio leans, her name magnifies, the page takes strokes. */
+const canPoint = (state: AppState): boolean => state.mode === 'deck' && state.open.x <= 0.02 && state.intro.brush >= 1;
+
+/** Somebody looks closer: the folio leans towards the pointer or finger, and her name magnifies the spot under it. */
+export const lookAt = (state: AppState, spot: Spot, x: number, y: number): AppState => {
+  if (!canPoint(state)) return { ...state, tiltTarget: [0, 0], lensOn: false, liftSlot: null };
+  const { vw, vh } = state.frame;
+  const front = spot.on === 'front';
+  return {
+    ...state,
+    tiltTarget: state.calm ? [0, 0] : [(x / vw - 0.5) * TILT.x, (y / vh - 0.5) * TILT.y],
+    lensOn: front,
+    lens: front ? { ...state.lens, u: spot.u, v: spot.v } : state.lens,
+  };
+};
+
+/** A mouse moves over the deck: besides, folios behind come up and the page takes strokes. */
 export const pointAt = (
   state: AppState, spot: Spot, x: number, y: number, seconds: number, random: () => number,
 ): AppState => {
-  if (state.mode !== 'deck' || state.open.x > 0.02 || state.intro.brush < 1) {
-    return { ...state, tiltTarget: [0, 0], lensOn: false, liftSlot: null };
-  }
-  const { vw, vh } = state.frame;
-  const front = spot.on === 'front';
-  const tiltTarget: readonly [number, number] = [(x / vw - 0.5) * TILT.x, (y / vh - 0.5) * TILT.y];
+  const looking = lookAt(state, spot, x, y);
+  if (!canPoint(state)) return looking;
   const draws = spot.on === 'page' && !state.calm;
   return {
-    ...state,
-    tiltTarget: state.calm ? [0, 0] : tiltTarget,
-    lensOn: front,
-    lens: front ? { ...state.lens, u: spot.u, v: spot.v } : state.lens,
+    ...looking,
     liftSlot: spot.on === 'other' ? spot.slot : null,
     trail: draws ? strokeTo(state.trail, x, y, seconds, random) : liftPen(state.trail),
   };

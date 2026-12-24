@@ -67,6 +67,7 @@ const drawFolio = (kit: Kit, folio: FolioPaint, frame: Frame, cut: Line): void =
   gl.uniform1f(at['uBack']!, pose.turned > 0.5 ? 1 : 0);
   gl.uniform1f(at['uPaperAlpha']!, pose.paperAlpha);
   gl.uniform1f(at['uAlpha']!, pose.alpha);
+  gl.uniform1f(at['uCome']!, pose.come);
   gl.uniform1f(at['uAspect']!, folio.aspect);
   gl.uniform1f(at['uLine']!, folio.line);
   gl.uniform1f(at['uDetail']!, folio.detail);

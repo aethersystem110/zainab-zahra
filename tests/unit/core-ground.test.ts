@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { deckAt, deckIsStill, goTo, tickDeck, turn, type Deck } from '../../src/core/deck.ts';
-import { groundAt, groundIsStill, pageOf, tickGround, type Ground } from '../../src/core/ground.ts';
+import { coveredAt, FLOOD, groundAt, groundIsStill, pageOf, tickGround, type Ground } from '../../src/core/ground.ts';
 import { anyStep, between, scrollBy, seeded, wholeBetween } from './core.fixture.ts';
 
 /** Seconds that a whole change of page must take, so that nothing flashes. */
@@ -128,5 +128,21 @@ describe('protection from flashing', () => {
       });
       expect(moments.every(isTidy)).toBe(true);
     }
+  });
+});
+
+describe('the strokes of a new page', () => {
+  it('cover a place the later the farther it lies from the painting, and the whole window before the end', () => {
+    const diagonal = 1700;
+    const when = Array.from({ length: 60 }, (_, i) => coveredAt(i * 20, diagonal));
+    when.forEach((f, i) => i > 0 && expect(f).toBeGreaterThanOrEqual(when[i - 1]!));
+    expect(when[0]).toBeGreaterThan(0.1);
+    expect(FLOOD.spread + FLOOD.scatter + FLOOD.landing).toBeLessThan(1);
+    expect(when.at(-1)).toBeLessThan(0.8);
+  });
+
+  it('decide to which page a place belongs', () => {
+    const ground: Ground = { from: 3, to: 4, f: 0.3 };
+    expect([pageOf(ground, 0.2), pageOf(ground, 0.4), pageOf(ground)]).toEqual([4, 3, 3]);
   });
 });

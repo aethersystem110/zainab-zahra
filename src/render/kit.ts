@@ -98,6 +98,8 @@ export const createKit = (
   const none = vertexArray(gl);
   const blank = textureFromBytes(gl, 1, 1, new Uint8Array([128, 128, 0, 255]));
   for (const unit of Object.values(UNIT)) bind(gl, unit, blank);
+  // until the letters of her name are there, every spot lies far outside of them
+  bind(gl, UNIT.uWords, textureFromBytes(gl, 1, 1, new Uint8Array([0, 0, 0, 255])));
   bind(gl, UNIT.uNoise, textureFromBytes(gl, NOISE_SIZE, NOISE_SIZE, noiseBytes(), { repeat: true }));
   const brush = bakeBrush(gl, programs.brush);
   bind(gl, UNIT.uBrush, brush);

@@ -3,6 +3,10 @@ import { expect, type Page } from '@playwright/test';
 interface DeckHandle {
   readonly state: () => {
     readonly mode: string;
+    readonly filter: string;
+    /** The colour of the palette that is shown alone. */
+    readonly onlyHex: string | null;
+    readonly tint: { readonly colours: { readonly page: string } } | null;
     readonly intro: { readonly brush: number };
     readonly open: { readonly x: number };
     readonly deck: { readonly pos: { readonly x: number } };
@@ -61,9 +65,48 @@ export const notch = async (page: Page, by = 1): Promise<void> => {
   await atRest(page);
 };
 
-/** The middle of the painting in front, in the window. */
-export const middle = (page: Page): Promise<{ x: number; y: number }> =>
-  page.locator('#ui .ring').evaluate((ring) => {
-    const { x, y, width, height } = ring.getBoundingClientRect();
+interface Spot {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** One finger on the glass. Its ways are given from the place where it came down. */
+export interface Finger {
+  readonly down: (spot: Spot) => Promise<void>;
+  readonly slide: (dx: number, dy: number, steps?: number) => Promise<void>;
+  readonly up: () => Promise<void>;
+}
+
+export const fingerOn = async (page: Page): Promise<Finger> => {
+  const touch = await page.context().newCDPSession(page);
+  let [start, at]: readonly Spot[] = [{ x: 0, y: 0 }, { x: 0, y: 0 }];
+  const say = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: readonly Spot[]): Promise<unknown> =>
+    touch.send('Input.dispatchTouchEvent', { type, touchPoints: [...touchPoints] });
+  return {
+    down: async (spot) => {
+      start = at = spot;
+      await say('touchStart', [spot]);
+    },
+    slide: async (dx, dy, steps = 9) => {
+      const from = at!;
+      const goal = { x: start!.x + dx, y: start!.y + dy };
+      for (let i = 1; i <= steps; i++) {
+        at = { x: from.x + ((goal.x - from.x) * i) / steps, y: from.y + ((goal.y - from.y) * i) / steps };
+        await say('touchMove', [at]);
+      }
+    },
+    up: async () => {
+      await say('touchEnd', []);
+    },
+  };
+};
+
+/** The middle of something that stands on the page. */
+export const middleOf = (page: Page, css: string): Promise<Spot> =>
+  page.locator(css).first().evaluate((node) => {
+    const { x, y, width, height } = node.getBoundingClientRect();
     return { x: x + width / 2, y: y + height / 2 };
   });
+
+/** The middle of the painting in front, in the window. */
+export const middle = (page: Page): Promise<Spot> => middleOf(page, '#ui .ring');

@@ -29,11 +29,18 @@ export const zoomedRect = (rect: Rect, view: View): Rect => {
   return { x: rect.x + rect.w / 2 + view.x - w / 2, y: rect.y + rect.h / 2 + view.y - h / 2, w, h };
 };
 
-/** Keeps a small picture inside the window, and a large one covering it. */
-const keep = (centre: number, size: number, windowSize: number): number => {
-  const a = size / 2;
-  const b = windowSize - size / 2;
-  return clamp(centre, Math.min(a, b), Math.max(a, b));
+/**
+ * This much of the window may stay empty beside a picture that is larger than it. So the corners of a painting
+ * can be brought out from under the buttons, and one that grows does not slip away under the fingers.
+ */
+export const AIR = 0.15;
+
+/** Keeps a small picture inside the window, and a large one covering it, but for the air. rest: its middle at zoom 1. */
+const keep = (centre: number, size: number, windowSize: number, rest: number): number => {
+  const [a, b] = [size / 2, windowSize - size / 2];
+  // above the words on a phone it rests high up, and from there it may grow as well
+  const air = Math.max(AIR * windowSize, Math.abs(rest - windowSize / 2));
+  return clamp(centre, Math.min(a, b) - air, Math.max(a, b) + air);
 };
 
 const limited = (view: View, bounds: Bounds): View => {
@@ -43,8 +50,8 @@ const limited = (view: View, bounds: Bounds): View => {
   const cy = rect.y + rect.h / 2;
   return {
     zoom: view.zoom,
-    x: keep(cx + view.x, rect.w * view.zoom, vw) - cx,
-    y: keep(cy + view.y, rect.h * view.zoom, vh) - cy,
+    x: keep(cx + view.x, rect.w * view.zoom, vw, cx) - cx,
+    y: keep(cy + view.y, rect.h * view.zoom, vh, cy) - cy,
   };
 };
 
@@ -62,6 +69,21 @@ export const zoomAt = (view: View, factor: number, px: number, py: number, bound
     { zoom, x: px + (cx + view.x - px) * k - cx, y: py + (cy + view.y - py) * k - cy },
     bounds,
   );
+};
+
+/**
+ * The window has another size, for instance because a phone was turned. An enlarged picture stays as large
+ * as it was, with the same spot in the middle.
+ */
+export const carriedOver = (view: View, was: Bounds, now: Bounds): View => {
+  if (view.zoom <= 1) return FIT;
+  const seen = zoomedRect(was.rect, view);
+  const zoom = clamp(seen.w / now.rect.w, 1, now.max);
+  const [u, v] = [(was.vw / 2 - seen.x) / seen.w, (was.vh / 2 - seen.y) / seen.h];
+  const { rect, vw, vh } = now;
+  const x = vw / 2 + (0.5 - u) * rect.w * zoom - (rect.x + rect.w / 2);
+  const y = vh / 2 + (0.5 - v) * rect.h * zoom - (rect.y + rect.h / 2);
+  return limited({ zoom, x, y }, now);
 };
 
 export const panBy = (view: View, dx: number, dy: number, bounds: Bounds): View =>

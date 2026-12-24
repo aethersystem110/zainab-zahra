@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import type { Pose } from '../../src/core/compose.ts';
 import { deckAt, deckIsStill, follow, tickDeck, type Deck } from '../../src/core/deck.ts';
 import { groundAt } from '../../src/core/ground.ts';
-import { aboutAt, frameOf, paintingAt, type Frame } from '../../src/core/layout.ts';
+import { aboutAt, frameOf, NO_INSETS, paintingAt, type Frame, type Insets } from '../../src/core/layout.ts';
 import type { Rect } from '../../src/core/math.ts';
 import { placeWords, type WordId, type WordSheet } from '../../src/core/name.ts';
 import { sequenceOf } from '../../src/core/sequence.ts';
@@ -32,6 +32,19 @@ export const FRAMES: readonly Frame[] = WIDTHS.flatMap((vw) => HEIGHTS.map((vh) 
 export const STACKED = FRAMES.filter((f) => f.stacked);
 export const WIDE = FRAMES.filter((f) => !f.stacked);
 export const LAPTOP = frameOf(1440, 900);
+
+/** Phones and tablets, upright and on their side, whose camera, round corners or bar cover a part of the window. */
+const COVERED: readonly (readonly [number, number, Partial<Insets>])[] = [
+  [390, 744, { bottom: 34 }], [375, 590, { bottom: 34 }], [393, 852, { top: 59, bottom: 34 }], [440, 956, { top: 62, bottom: 34 }],
+  [852, 343, { left: 59, right: 59, bottom: 21 }], [852, 393, { left: 59, right: 59, bottom: 21 }],
+  [844, 340, { left: 47, right: 47, bottom: 21 }], [956, 440, { left: 62, right: 62, bottom: 21 }],
+  [915, 360, { left: 36 }], [780, 330, { right: 40 }], [820, 1180, { top: 24, bottom: 20 }], [1180, 760, { bottom: 20 }],
+];
+export const NOTCHED: readonly Frame[] = COVERED.map(([vw, vh, safe]) => frameOf(vw, vh, { ...NO_INSETS, ...safe }));
+/** The part of the window that nothing covers. */
+export const freeIn = ({ vw, vh, safe }: Frame): Rect => ({
+  x: safe.left, y: safe.top, w: vw - safe.left - safe.right, h: vh - safe.top - safe.bottom,
+});
 
 /** Height divided by width, from a wide landscape to a hanging scroll. */
 export const ASPECTS = [0.45, 0.7, 1, 1.25, 1.6, 2.3] as const;
@@ -95,6 +108,8 @@ export const poseWith = (change: Partial<Pose> = {}): Pose => ({
   lifeRectOf: () => null,
   lifts: new Map(),
   tilt: [0, 0],
+  aside: 0,
+  pulled: { x: 0, y: 0 },
   ...change,
 });
 

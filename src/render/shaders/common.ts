@@ -38,8 +38,9 @@ float dabShape(vec2 q, vec4 h, float soft) {
   float edge = 1. - .14 * noise(vec2(a * 2.2 + h.x * 40., h.y * 30.));
   return smoothstep(edge, edge - soft, length(q));
 }
-// cells: dabs across the picture, grow: 0..1 how many of them have landed, px: size of a pixel in uv
-vec3 dabs(sampler2D tex, sampler2D flow, vec2 uv, float px, float aspect, float cells, float seed, float grow, vec3 under) {
+// cells: dabs across the picture, grow: 0..1 how many of them have landed, px: size of a pixel in uv,
+// cover: raised where a dab lies
+vec3 dabs(sampler2D tex, sampler2D flow, vec2 uv, float px, float aspect, float cells, float seed, float grow, vec3 under, inout float cover) {
   vec2 stretch = vec2(1., aspect);
   vec2 g = uv * stretch * cells, id = floor(g);
   float soft = clamp(px * cells * 3., .06, .9);
@@ -62,7 +63,12 @@ vec3 dabs(sampler2D tex, sampler2D flow, vec2 uv, float px, float aspect, float 
     if (d <= 0.) continue;
     vec3 c = textureLod(tex, clamp(at, .002, .998), lod).rgb * (1. + (h.y - .5) * .12);
     col = mix(col, c, d);
+    cover = max(cover, d);
   }
   return col;
+}
+vec3 dabs(sampler2D tex, sampler2D flow, vec2 uv, float px, float aspect, float cells, float seed, float grow, vec3 under) {
+  float cover = 0.;
+  return dabs(tex, flow, uv, px, aspect, cells, seed, grow, under, cover);
 }
 `;

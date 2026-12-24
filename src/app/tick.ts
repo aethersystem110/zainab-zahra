@@ -1,31 +1,40 @@
 import { parseHex, toLab } from '../core/colour.ts';
 import { detailFor } from '../core/compose.ts';
-import { deckAt, depthOf, deckIsStill, goTo, restOf, tickDeck, type Deck } from '../core/deck.ts';
-import { groundAt, groundIsStill } from '../core/ground.ts';
+import { deckAt, depthOf, deckIsStill, restOf, tickDeck, type Deck } from '../core/deck.ts';
+import { groundAt, groundIsStill, seenOf } from '../core/ground.ts';
 import { approach, clamp, damp, settled, spring, type Spring } from '../core/math.ts';
-import { refilter, withoutFarGuest, workAt } from '../core/sequence.ts';
+import { withoutFarGuests, workAt } from '../core/sequence.ts';
 import { followView } from '../core/zoom.ts';
 import { dryOut } from '../render/trail.ts';
+import { pan } from './actions.ts';
+import { exchanged } from './exchange.ts';
 import { pageIsDone, tickPage } from './page.ts';
-import { setOf, type AppState, type Intro, type Only } from './state.ts';
+import { NO_WAY, type AppState, type Intro, type Only, type Way } from './state.ts';
 
 /** What the pictures say in this frame. */
 export interface Supply {
   readonly has: (work: number) => boolean;
   readonly hasScan: (work: number) => boolean;
-  /** Her name and the first painting are there, the curtain may rise. */
-  readonly readyToStart: boolean;
+  /** The part of the painting that fills her name. */
+  readonly hasLetters: (work: number) => boolean;
+  /** The shapes of the letters. */
+  readonly hasWords: boolean;
 }
 
 const GROW_SECONDS = 0.7;
 const BRUSH_SECONDS = 1.45;
-/** The opening never waits longer than this many seconds for a slow connection. */
-const PATIENCE = 6;
+/**
+ * So many seconds the opening waits for the first painting, which can also come out of its own dabs later, and for
+ * her name, without which there is nothing to open on.
+ */
+const PATIENCE = { painting: 1.2, name: 6 } as const;
 /** Somebody who already does something has seen enough: the rest of the opening is this many times as fast. */
 const HURRY = 4;
 
-/** How much an opened painting gives way before it goes back to its folio. */
-const GIVE = 0.16;
+/** How much an opened painting gives way before it goes back to its folio: to a push, and while a hand holds it. */
+const GIVE = { pushed: 0.16, held: 0.5 } as const;
+/** A thrown painting loses its speed within about this many seconds, and stops below this many pixels a second. */
+const [RUN_OUT, SLOW] = [0.3, 14] as const;
 
 const towards = (s: Spring, target: number, stiffness: number, dt: number, calm: boolean): Spring => {
   if (calm) return { x: target, v: 0 };
@@ -33,13 +42,17 @@ const towards = (s: Spring, target: number, stiffness: number, dt: number, calm:
   return settled(next, target) ? { x: target, v: 0 } : next;
 };
 
-const tickIntro = ({ intro, mode, deck, ground }: AppState, ready: boolean, dt: number, passed: number): Intro => {
+const mayRise = (supply: Supply, front: number, waited: number): boolean =>
+  waited > PATIENCE.name ||
+  (supply.hasWords && (waited > PATIENCE.painting || (supply.has(front) && supply.hasLetters(front))));
+
+const tickIntro = ({ intro, mode, deck, ground, sequence }: AppState, supply: Supply, dt: number, passed: number): Intro => {
   if (intro.brush >= 1) return intro;
   const busy = mode !== 'deck' || restOf(deck) !== ground.from;
   const by = busy ? dt * HURRY : dt;
   const grow = approach(intro.grow, 1, 1 / GROW_SECONDS, by);
   const waited = intro.waited + passed;
-  const go = intro.brush > 0 || (grow > 0.8 && (ready || busy || waited > PATIENCE));
+  const go = intro.brush > 0 || (grow > 0.8 && (busy || mayRise(supply, workAt(sequence, ground.from), waited)));
   return { grow, waited, brush: go ? approach(intro.brush, 1, 1 / BRUSH_SECONDS, by) : 0 };
 };
 
@@ -76,39 +89,53 @@ const tickMovingDeck = (state: AppState, now: number, dt: number): AppState => {
   return awaited && nearlyThere(moved) ? { ...moved, deck: deckAt(target), ground: groundAt(target) } : moved;
 };
 
+/** Folios go to the side as long as the hand that sent them there; at rest nobody sees where the last one went. */
+const tickAside = (state: AppState, dt: number): AppState => {
+  if (deckIsStill(state.deck)) return state.aside === 0 && !state.sideways ? state : { ...state, sideways: false, aside: 0 };
+  const wanted = Number(state.sideways);
+  const near = damp(state.aside, wanted, 14, dt);
+  return { ...state, aside: state.calm || Math.abs(near - wanted) < 0.002 ? wanted : near };
+};
+
 const tickDeckPart = (state: AppState, now: number, dt: number): AppState => {
   const moved = state.calm ? tickPage(tickCalmDeck(state, now, dt), dt) : tickMovingDeck(state, now, dt);
-  return { ...moved, sequence: withoutFarGuest(moved.sequence, moved.deck.pos.x) };
+  return tickAside({ ...moved, sequence: withoutFarGuests(moved.sequence, moved.deck.pos.x, seenOf(moved.ground)) }, dt);
 };
 
 /** A new filter: the deck squares up, its cards are exchanged, and it fans out again. */
 const tickFilter = (state: AppState, dt: number): AppState => {
   const squared = towards(state.squared, state.nextFilter ? 1 : 0, 15, dt, state.calm);
-  if (!state.nextFilter || squared.x < 0.96) return { ...state, squared };
-  const front = Math.round(state.deck.pos.x);
-  const swapped = refilter(state.sequence, setOf(state.works, state.nextFilter), front);
-  return {
-    ...state,
-    squared,
-    filter: state.nextFilter,
-    nextFilter: null,
-    sequence: swapped.seq,
-    deck: swapped.front === front ? state.deck : goTo(state.deck, swapped.front),
-    detail: new Map([...state.detail].filter(([slot]) => slot <= front)),
-  };
+  return { ...(squared.x < 0.96 ? state : exchanged(state)), squared };
+};
+
+/** An enlarged painting that was thrown runs on, and stops at its edge. */
+const tickGlide = (state: AppState, dt: number): AppState => {
+  const { glide } = state;
+  if (glide === NO_WAY) return state;
+  const left = Math.exp(-dt / RUN_OUT);
+  const next: Way = { x: glide.x * left, y: glide.y * left };
+  return { ...pan(state, glide.x * dt, glide.y * dt), glide: Math.hypot(next.x, next.y) < SLOW ? NO_WAY : next };
+};
+
+/** Out of the hand, a painting that was pulled away goes back to where it belongs. */
+const tickPulled = ({ pulled, gripped, calm }: AppState, dt: number): Way => {
+  if (gripped || pulled === NO_WAY) return pulled;
+  const next: Way = { x: damp(pulled.x, 0, 11, dt), y: damp(pulled.y, 0, 11, dt) };
+  return calm || Math.hypot(next.x, next.y) < 0.2 ? NO_WAY : next;
 };
 
 const tickOpening = (state: AppState, dt: number): AppState => {
   const opened = state.mode === 'work';
   const started = state.intro.brush >= 1;
   const still = started && groundIsStill(state.ground, state.deck.pos.x);
-  const away = opened ? approach(state.away, 0, 1.1, dt) : 0;
-  const wanted = opened ? 1 - (state.calm ? 0 : GIVE * away) : 0;
+  const away = !opened ? 0 : state.gripped ? state.away : approach(state.away, 0, 1.1, dt);
+  const wanted = opened ? 1 - (state.calm ? 0 : GIVE[state.gripped ? 'held' : 'pushed'] * away) : 0;
   const hold = opened && !still && state.open.x < 0.8;
   return {
     ...state,
-    open: hold ? state.open : towards(state.open, wanted, 8.2, dt, state.calm),
+    open: hold ? state.open : towards(state.open, wanted, state.gripped ? 16 : 8.2, dt, state.calm),
     away,
+    pulled: tickPulled(state, dt),
     turned: towards(state.turned, state.mode === 'about' && started ? 1 : 0, 6.4, dt, state.calm),
     life: towards(state.life, state.lifeSize ? 1 : 0, 9, dt, state.calm),
     view: state.calm ? state.viewTarget : followView(state.view, state.viewTarget, dt),
@@ -156,19 +183,41 @@ const tickTouch = (state: AppState, now: number, dt: number): AppState => {
   };
 };
 
+/** The folios that can be seen, and one more on each side. */
+const slotsAround = ({ deck }: AppState): readonly number[] =>
+  Array.from({ length: 9 }, (_, i) => Math.floor(deck.pos.x) - 1 + i);
+
+/** From here on nobody sees the last strokes land. */
+const FINE_ENOUGH = 0.06;
+
 /** Finer strokes land on a folio as it comes nearer and slows down. */
 const tickDetail = (state: AppState, supply: Supply, dt: number): AppState => {
   const { deck, detail, calm } = state;
-  const k = Math.floor(deck.pos.x);
-  const slots = Array.from({ length: 9 }, (_, i) => k - 1 + i);
-  const next = slots.map((slot): readonly [number, number] => {
+  const next = slotsAround(state).map((slot): readonly [number, number] => {
     const ready = supply.has(workAt(state.sequence, slot));
     const want = calm && ready && slot === deck.pos.x ? 5 : detailFor(depthOf(deck, slot), deck.pos.v, ready, state.open.x);
     const was = detail.get(slot) ?? 1.1;
     const now = calm ? want : damp(was, want, want > was ? 4.4 : 12, dt);
-    return [slot, Math.abs(now - want) < 0.004 ? want : now];
+    return [slot, Math.abs(now - want) < FINE_ENOUGH ? want : now];
   });
   return { ...state, detail: new Map(next) };
+};
+
+const WRITE_SECONDS = 0.6;
+const FILL_SECONDS = 0.5;
+
+/** Letters that arrive while someone is looking are written, and what fills them comes in softly. */
+const tickName = (state: AppState, supply: Supply, dt: number): AppState => {
+  const unseen = state.calm || state.intro.brush <= 0;
+  const come = (from: number, isThere: boolean, seconds: number): number =>
+    !isThere ? 0 : unseen ? 1 : approach(from, 1, 1 / seconds, dt);
+  // a deck that races is folios away from the pages that still lie on the ground
+  const slots = [...slotsAround(state), state.ground.from, state.ground.to];
+  const filled = slots.map((slot): readonly [number, number] => {
+    const isThere = supply.hasLetters(workAt(state.sequence, slot));
+    return [slot, come(state.filled.get(slot) ?? Number(isThere), isThere, FILL_SECONDS)];
+  });
+  return { ...state, written: come(state.written, supply.hasWords, WRITE_SECONDS), filled: new Map(filled) };
 };
 
 const tickScan = (state: AppState, supply: Supply, dt: number): AppState => {
@@ -180,11 +229,11 @@ const tickScan = (state: AppState, supply: Supply, dt: number): AppState => {
 export const tick = (state: AppState, supply: Supply, now: number, dt: number): AppState => {
   // motion goes in small steps, however long a frame took; waiting is counted in real time
   const step = clamp(dt, 0.001, 0.034);
-  const intro = tickIntro(state, supply.readyToStart, step, clamp(dt, 0, 0.25));
+  const intro = tickIntro(state, supply, step, clamp(dt, 0, 0.25));
   const started: AppState = { ...state, intro };
-  const moved = tickOpening(tickFilter(tickDeckPart(started, now, step), step), step);
+  const moved = tickGlide(tickOpening(tickFilter(tickDeckPart(started, now, step), step), step), step);
   const touched = tickTouch(moved, now, step);
-  const painted = tickScan(tickDetail(touched, supply, step), supply, step);
+  const painted = tickName(tickScan(tickDetail(touched, supply, step), supply, step), supply, step);
   return { ...painted, trail: dryOut(painted.trail, now / 1000) };
 };
 
@@ -203,9 +252,14 @@ export const isStill = (state: AppState, before: AppState): boolean =>
   state.lifeShift === before.lifeShift &&
   state.trail.strokes.length === 0 &&
   state.away === 0 &&
+  state.aside === 0 &&
+  state.pulled === NO_WAY &&
+  state.glide === NO_WAY &&
   pageIsDone(state) &&
   state.nextFilter === null &&
   state.scan === before.scan &&
+  state.written === before.written &&
+  same(state.filled, before.filled) &&
   state.only.kept === state.onlyHex &&
   state.only.amount === before.only.amount &&
   String(state.only.lab) === String(before.only.lab) &&

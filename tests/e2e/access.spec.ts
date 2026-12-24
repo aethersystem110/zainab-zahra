@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
-import { atRest, notch, open } from './site.ts';
+import { expect, test, type Page } from '@playwright/test';
+import { atRest, notch, open, title } from './site.ts';
 
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
@@ -54,6 +54,31 @@ test('on the plain page Tab reaches every painting, also when the painted page w
   await page.setViewportSize({ width: 900, height: 700 });
   await atRest(page);
   expect(await awake()).toBe(1);
+});
+
+/** The sheets that would come out of a printer. */
+const sheets = async (page: Page): Promise<number> =>
+  ((await page.pdf({ format: 'A4' })).toString('latin1').match(/\/Type\s*\/Page\b/g) ?? []).length;
+
+test('paper gets a painting to a sheet, and of an opened one only that sheet', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Only a desktop browser can be asked for its sheets.');
+  await open(page);
+  const works = await page.locator('.works .work').count();
+  expect(await sheets(page)).toBe(works + 1);
+  await notch(page);
+  await page.locator('#ui .caption h2 a').click();
+  await atRest(page);
+  expect(await sheets(page)).toBe(1);
+  // the painted page is there again, with nothing hidden and the focus where it was
+  await atRest(page);
+  await expect(page.locator('#stage')).toBeVisible();
+  expect(await page.locator('.works .work:not([hidden])').count()).toBe(works);
+  const before = await title(page);
+  await page.keyboard.press('ArrowRight');
+  await atRest(page);
+  expect(await title(page)).not.toBe(before);
+  await open(page, './about/');
+  expect(await sheets(page)).toBe(1);
 });
 
 test('a wrong address says so and leads back', async ({ page }) => {

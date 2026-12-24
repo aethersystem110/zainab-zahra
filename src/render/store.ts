@@ -1,5 +1,7 @@
+import { isLargerThanCard } from '../core/cards.ts';
 import type { Work } from '../core/types.ts';
 import { SEED_H, SEED_W } from '../core/types.ts';
+import { pauseAfter } from './again.ts';
 import { fetchBitmap } from './bitmap.ts';
 import { flowOf, FLOW_WIDTH } from './flow.ts';
 import { slowUpload, textureFromBitmap, textureFromBytes, type Gl, type SlowUpload } from './gl.ts';
@@ -10,6 +12,8 @@ export type Part = 'card' | 'letters' | 'full';
 export interface Wish {
   readonly work: number;
   readonly part: Part;
+  /** It waits until nothing with an earlier turn is on its way. So the line belongs to what one is looking at. */
+  readonly turn: number;
 }
 
 export interface Store {
@@ -28,9 +32,6 @@ export interface Store {
 
 /** Pictures on their way at the same time. */
 const LANES = 3;
-/** A picture that did not arrive is asked for again after this long, and each time it fails after twice as long. */
-const AGAIN_MS = 8000;
-const LONGEST_PAUSE_MS = 120_000;
 
 interface Failure {
   readonly times: number;
@@ -49,7 +50,7 @@ interface Slow {
   readonly megabytes: number;
 }
 
-const keyOf = (wish: Wish): string => `${wish.part}:${wish.work}`;
+const keyOf = ({ part, work }: Pick<Wish, 'part' | 'work'>): string => `${part}:${work}`;
 const sum = (parts: Iterable<{ readonly megabytes: number }>): number =>
   [...parts].reduce((total, { megabytes }) => total + megabytes, 0);
 
@@ -87,6 +88,9 @@ export const createStore = (
   const weigh = weightsOf(works);
   let wishes: readonly Wish[] = [];
   let slow: readonly Slow[] = [];
+
+  /** The scan of a small detail has no more pixels than its card. It is never loaded, because the card can stand in for it. */
+  const fileFor = (work: number, part: Part): Part => (part === 'full' && !isLargerThanCard(works[work]!) ? 'card' : part);
 
   const drop = (key: string): void => {
     const gone = held.get(key);
@@ -131,7 +135,7 @@ export const createStore = (
 
   const tryAgain = (key: string): void => {
     const times = (failed.get(key)?.times ?? 0) + 1;
-    const pause = Math.min(LONGEST_PAUSE_MS, AGAIN_MS * 2 ** (times - 1));
+    const pause = pauseAfter(times);
     failed.set(key, { times, until: performance.now() + pause });
     setTimeout(next, pause + 50);
   };
@@ -163,13 +167,29 @@ export const createStore = (
     return !held.has(key) && !loading.has(key) && !tired && !slow.some((s) => s.key === key);
   };
 
+  /** The most urgent picture that is not here yet, once its turn has come. */
+  const nextWish = (): Wish | null => {
+    const wish = wishes.find(missing);
+    const mustWait = wishes.some((other) => wish && other.turn < wish.turn && loading.has(keyOf(other)));
+    return wish && !mustWait ? wish : null;
+  };
+
   function next(): void {
     while (loading.size < LANES) {
-      const wish = wishes.find(missing);
+      const wish = nextWish();
       if (!wish) return;
       void load(wish);
     }
   }
+
+  /** When every lane is taken, the least urgent picture gives its place to what one is looking at. */
+  const makeWay = (): void => {
+    const urgent = nextWish();
+    if (!urgent || loading.size < LANES) return;
+    const turnOf = (key: string): number => wishes.find((wish) => keyOf(wish) === key)?.turn ?? Infinity;
+    const last = [...loading.keys()].reduce((a, b) => (turnOf(b) > turnOf(a) ? b : a));
+    if (turnOf(last) > urgent.turn) loading.get(last)?.abort();
+  };
 
   // back from a dead spot
   addEventListener('online', () => {
@@ -179,7 +199,7 @@ export const createStore = (
 
   return {
     end,
-    get: (work, part) => held.get(`${part}:${work}`)?.texture ?? null,
+    get: (work, part) => held.get(keyOf({ work, part: fileFor(work, part) }))?.texture ?? null,
     seed: (work) => seeds[work]!,
     flow: (work) => flows.get(work) ?? still,
     want: (list) => {
@@ -188,6 +208,7 @@ export const createStore = (
       const keys = new Set(wishes.map(keyOf));
       // a large scan that is no longer needed should not hold up the small pictures
       for (const [key, stop] of loading) if (key.startsWith('full') && !keys.has(key)) stop.abort();
+      makeWay();
       next();
     },
     pump: () => {

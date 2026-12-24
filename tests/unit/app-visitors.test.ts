@@ -28,7 +28,7 @@ const contradictions = (v: Visitor): readonly string[] => {
     ['nothing is enlarged beyond its scan', within(s.viewTarget.zoom, 1, act.boundsOf(s).max)],
     ['a painting is never pushed further than it goes', within(s.away, 0, 1)],
     ['the front work fits the filter or stayed from the last one',
-      s.nextFilter !== null || s.filter === 'all' || front.kind === s.filter || s.sequence.guest !== null],
+      s.nextFilter !== null || s.filter === 'all' || front.kind === s.filter || s.sequence.guests.length > 0],
     ['there is always a folio to see', folios.some((f) => f.alpha > 0)],
     ['folios are listed from back to front', folios.every((f, i) => i === 0 || f.slot < folios[i - 1]!.slot)],
     ['shares stay shares', folios.every((f) => [f.alpha, f.paperAlpha, f.visible, f.turned].every((x) => within(x, 0, 1)))],
