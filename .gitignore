@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+.cache/
+public/art/
+src/generated/manifest.json
+.env
+*.key
+*api_key*
+*api-key*
+*apikey*
+.DS_Store

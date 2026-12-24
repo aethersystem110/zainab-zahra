@@ -1,0 +1,23 @@
+{
+  "title": "Shah Jahan holding a spinel and a sword",
+  "kind": "miniature",
+  "date": "about 1650",
+  "place": "Mughal India",
+  "medium": "Gum tempera and gold on paper",
+  "size": { "width": 142, "height": 227 },
+  "standIn": {
+    "painter": "Attributed to Hashim",
+    "museum": "Cleveland Museum of Art",
+    "accession": "2013.328",
+    "url": "https://clevelandart.org/art/2013.328",
+    "licence": "CC0"
+  },
+  "colours": { "page": "#7cbdb6", "name": "#c98f4e", "ink": "#15302e" },
+  "letters": { "zoom": 7, "left": [0.486, 0.64], "right": [0.514, 0.868] },
+  "pigments": [
+    { "name": "turquoise", "hex": "#8fbdb3" },
+    { "name": "pale orange", "hex": "#efc386" },
+    { "name": "dark red", "hex": "#a13528" },
+    { "name": "olive green", "hex": "#5c6236" }
+  ]
+}

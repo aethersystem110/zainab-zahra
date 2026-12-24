@@ -1,0 +1,60 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
+import { atRest, notch, open } from './site.ts';
+
+test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
+const problems = async (page: Parameters<typeof atRest>[0]): Promise<readonly string[]> => {
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze();
+  return violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(' ')} ${n.failureSummary}`));
+};
+
+test('the deck, an opened painting and the text about her have no known barriers', async ({ page }) => {
+  await open(page);
+  expect(await problems(page)).toEqual([]);
+  await page.locator('#ui .caption h2 a').click();
+  await atRest(page);
+  expect(await problems(page)).toEqual([]);
+  await open(page, './about/');
+  expect(await problems(page)).toEqual([]);
+});
+
+test('the words can be read on the page of every painting', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'The colours are the same everywhere.');
+  await open(page);
+  const count = await page.evaluate(() => window.deck!.state().works.length);
+  for (let i = 0; i < count; i++) {
+    expect(await problems(page), `painting ${i + 1}`).toEqual([]);
+    await notch(page);
+  }
+});
+
+test('the plain page works without the painted one and has no known barriers', async ({ page }) => {
+  await page.goto('./?plain');
+  await expect(page.locator('#stage')).toBeHidden();
+  await expect(page.locator('.work').first()).toBeVisible();
+  expect(await problems(page)).toEqual([]);
+});
+
+test('a wrong address says so and leads back', async ({ page }) => {
+  const answer = await page.goto('./work/nothing-like-this/');
+  expect(answer?.status()).toBe(404);
+  await page.getByRole('link', { name: 'Go to the paintings' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-route', 'deck');
+});
+
+test('in the list under the painted page, only the paintings open in place', async ({ page }) => {
+  await open(page);
+  const staysHere = (selector: string): Promise<boolean> =>
+    page.evaluate((target) => {
+      let taken = false;
+      addEventListener('click', (e) => {
+        taken = e.defaultPrevented;
+        e.preventDefault();
+      }, { once: true });
+      document.querySelector<HTMLElement>(target)!.click();
+      return taken;
+    }, selector);
+  expect(await staysHere('.works .facts a')).toBe(false);
+  expect(await staysHere('.works a.picture')).toBe(true);
+});

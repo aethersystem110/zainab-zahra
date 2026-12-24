@@ -1,0 +1,89 @@
+import { expect, test, type Page } from '@playwright/test';
+import { atRest, open } from './site.ts';
+
+test.use({ contextOptions: { reducedMotion: 'reduce' } });
+test.skip(({ isMobile }) => isMobile, 'The window of a phone keeps its size.');
+
+/** Laptops, half a screen, a tablet and phones, upright and on their side. */
+const WINDOWS = [
+  [1512, 900], [1366, 768], [1024, 640], [960, 950], [768, 1024], [390, 844], [320, 568], [480, 480], [844, 390], [568, 320],
+] as const;
+
+/** Which words lie on other words or on the painting, or stick out of the window. */
+const collisions = (page: Page): Promise<readonly string[]> =>
+  page.evaluate(() => {
+    const { mode } = document.documentElement.dataset;
+    const boxes = (selector: string): readonly DOMRect[] =>
+      [...document.querySelectorAll<HTMLElement>(`#ui ${selector}`)]
+        .filter((node) => getComputedStyle(node).visibility === 'visible')
+        .flatMap((node) => {
+          // the lines of a text, which are often shorter than the box they stand in
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          return [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+        });
+    const whole = (selector: string): readonly DOMRect[] =>
+      [...document.querySelectorAll(`#ui ${selector}`)].map((node) => node.getBoundingClientRect());
+    const parts: Readonly<Record<string, readonly DOMRect[]>> = {
+      caption: boxes('.caption :is(h2, p)'),
+      ...(mode === 'work'
+        ? { tools: whole('.tools button'), colours: whole('.dab'), close: whole('.close'), painting: whole('.ring') }
+        : { menu: whole('.menu :is(a, button)'), painting: whole(mode === 'about' ? '.about-back' : '.ring') }),
+    };
+    const shared = (a: DOMRect, b: DOMRect): number =>
+      Math.min(Math.min(a.right, b.right) - Math.max(a.left, b.left), Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+    const outside = (r: DOMRect): boolean => r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1;
+    const names = Object.keys(parts);
+    return [
+      ...names.filter((name) => parts[name]!.some(outside)).map((name) => `${name} outside the window`),
+      ...names.flatMap((one, i) =>
+        names.slice(i + 1)
+          .filter((other) => parts[one]!.some((a) => parts[other]!.some((b) => shared(a, b) > 1.5)))
+          .map((other) => `${one} on ${other}`)),
+    ];
+  });
+
+const inEveryWindow = async (page: Page, view: string): Promise<readonly string[]> => {
+  const found: string[] = [];
+  for (const [width, height] of WINDOWS) {
+    await page.setViewportSize({ width, height });
+    await atRest(page, 90);
+    found.push(...(await collisions(page)).map((what) => `${view} at ${width} x ${height}: ${what}`));
+  }
+  return found;
+};
+
+for (const longest of ['title', 'detailOf'] as const) {
+  test(`the painting with the longest ${longest} leaves all words readable in every window`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await open(page);
+    const slug = await page.evaluate((field) => {
+      const works = window.deck!.state().works as readonly { slug: string; title: string; detailOf?: string }[];
+      return [...works].sort((a, b) => (b[field]?.length ?? 0) - (a[field]?.length ?? 0))[0]!.slug;
+    }, longest);
+    await open(page, `./work/${slug}/`);
+    expect(await inEveryWindow(page, 'opened')).toEqual([]);
+    await page.keyboard.press('Escape');
+    expect(await inEveryWindow(page, 'deck')).toEqual([]);
+  });
+}
+
+test('the text about her leaves the menu free in every window', async ({ page }) => {
+  await open(page, './about/');
+  expect(await inEveryWindow(page, 'about')).toEqual([]);
+});
+
+test('a very small window shows the plain page, which scrolls, until there is room again', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 250 });
+  await page.goto('./');
+  await expect(page.locator('#stage')).toBeHidden();
+  await page.mouse.move(100, 100);
+  await page.mouse.wheel(0, 500);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
+  await page.setViewportSize({ width: 900, height: 700 });
+  await atRest(page);
+  await expect(page.locator('#stage')).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 250 });
+  await expect(page.locator('#stage')).toBeHidden();
+  await expect(page.locator('.work').first()).toBeVisible();
+});

@@ -1,0 +1,24 @@
+{
+  "title": "Green hill with a tree",
+  "detailOf": "Pradyumna and Mayavati Fly to Dvaraka, from the Large Basohli Bhagavata Purana",
+  "kind": "abstract",
+  "date": "about 1760 to 1765",
+  "place": "Basohli, India",
+  "medium": "Gum tempera, ink and gold on paper",
+  "size": { "width": 154, "height": 198 },
+  "standIn": {
+    "museum": "Cleveland Museum of Art",
+    "accession": "1971.93",
+    "url": "https://clevelandart.org/art/1971.93",
+    "licence": "CC0"
+  },
+  "crop": [0.2939, 0.2774, 0.7019, 1],
+  "colours": { "page": "#b3ae2f", "name": "#b8392c", "ink": "#1f200a" },
+  "letters": { "zoom": 5.5, "left": [0.518, 0.516], "right": [0.448, 0.783] },
+  "pigments": [
+    { "name": "yellow green", "hex": "#c8c14f" },
+    { "name": "dark green", "hex": "#39472e" },
+    { "name": "brown", "hex": "#775635" },
+    { "name": "leaf green", "hex": "#5f762e" }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "title": "Adil Shah and Ikhlas Khan riding an elephant",
+  "kind": "miniature",
+  "date": "about 1645",
+  "place": "India",
+  "medium": "Ink, opaque watercolour and gold on paper",
+  "size": { "width": 320, "height": 285 },
+  "standIn": {
+    "painter": "By Haidar ‘Ali and Ibrahim Khan",
+    "museum": "The Metropolitan Museum of Art",
+    "accession": "2022.198",
+    "url": "https://www.metmuseum.org/art/collection/search/454814",
+    "licence": "CC0"
+  },
+  "colours": { "page": "#3f6488", "name": "#d99a45", "ink": "#f4e8d2" },
+  "letters": { "zoom": 9, "left": [0.514, 0.274], "right": [0.597, 0.339] },
+  "pigments": [
+    { "name": "grey blue", "hex": "#4d637a" },
+    { "name": "golden yellow", "hex": "#f3b526" },
+    { "name": "red brown", "hex": "#9e6051" },
+    { "name": "olive green", "hex": "#616c34" },
+    { "name": "dark brown", "hex": "#433630" }
+  ]
+}

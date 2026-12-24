@@ -1,0 +1,25 @@
+{
+  "title": "Tiger hunt of Ram Singh II",
+  "detailOf": "Tiger hunt of Ram Singh II",
+  "kind": "miniature",
+  "date": "about 1830 to 1840",
+  "place": "Kota, India",
+  "medium": "Gum tempera, ink and gold on paper",
+  "size": { "width": 181, "height": 243 },
+  "standIn": {
+    "museum": "Cleveland Museum of Art",
+    "accession": "1991.168",
+    "url": "https://clevelandart.org/art/1991.168",
+    "licence": "CC0"
+  },
+  "crop": [0.1809, 0, 0.79, 1],
+  "colours": { "page": "#8f8db4", "name": "#e0a04a", "ink": "#15131f" },
+  "letters": { "zoom": 7, "left": [0.375, 0.415], "right": [0.325, 0.457] },
+  "pigments": [
+    { "name": "golden orange", "hex": "#e39f4a" },
+    { "name": "lilac", "hex": "#9a96ad" },
+    { "name": "soft red", "hex": "#bd4d4b" },
+    { "name": "olive green", "hex": "#80893a" },
+    { "name": "bright yellow", "hex": "#f0cf42" }
+  ]
+}

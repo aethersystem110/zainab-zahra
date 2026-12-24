@@ -1,0 +1,24 @@
+{
+  "title": "Pale lines on dark water",
+  "detailOf": "Markandeya Viewing Krishna in the Cosmic Ocean",
+  "kind": "abstract",
+  "date": "about 1680",
+  "place": "Basohli, India",
+  "medium": "Gum tempera on paper",
+  "size": { "width": 47, "height": 65 },
+  "standIn": {
+    "museum": "Cleveland Museum of Art",
+    "accession": "1967.241",
+    "url": "https://clevelandart.org/art/1967.241",
+    "licence": "CC0"
+  },
+  "crop": [0.5036, 0.4289, 1, 0.8473],
+  "colours": { "page": "#4a3d3d", "name": "#a3b36c", "ink": "#efe6d8" },
+  "letters": { "zoom": 2.6, "left": [0.677, 0.575], "right": [0.801, 0.722] },
+  "pigments": [
+    { "name": "dark brown", "hex": "#463636" },
+    { "name": "pale grey", "hex": "#a9a69d" },
+    { "name": "grey", "hex": "#8a817a" },
+    { "name": "grey brown", "hex": "#664d46" }
+  ]
+}

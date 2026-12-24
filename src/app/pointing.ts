@@ -1,0 +1,52 @@
+import { folioUnder, type FolioDraw } from '../core/compose.ts';
+import { restOf } from '../core/deck.ts';
+import { lift as liftPen, strokeTo } from '../render/trail.ts';
+import type { AppState } from './state.ts';
+
+/** What the pointer is over, in words the interface can use. */
+export type Spot =
+  | { readonly on: 'page' }
+  | { readonly on: 'front'; readonly u: number; readonly v: number }
+  | { readonly on: 'margin' }
+  | { readonly on: 'behind'; readonly slot: number };
+
+const TILT = { x: 0.15, y: 0.11 } as const;
+
+export const spotAt = (state: AppState, folios: readonly FolioDraw[], x: number, y: number): Spot => {
+  const hit = folioUnder(folios, x, y);
+  if (!hit) return { on: 'page' };
+  const { folio, onPicture } = hit;
+  if (folio.slot > restOf(state.deck)) return { on: 'behind', slot: folio.slot };
+  if (!onPicture) return { on: 'margin' };
+  const r = folio.picture;
+  return { on: 'front', u: (x - r.x) / r.w, v: (y - r.y) / r.h };
+};
+
+/** A mouse moves over the deck: the folio leans, her name magnifies, the page takes strokes. */
+export const pointAt = (
+  state: AppState, spot: Spot, x: number, y: number, seconds: number, random: () => number,
+): AppState => {
+  if (state.mode !== 'deck' || state.open.x > 0.02 || state.intro.brush < 1) {
+    return { ...state, tiltTarget: [0, 0], lensOn: false, liftSlot: null };
+  }
+  const { vw, vh } = state.frame;
+  const front = spot.on === 'front';
+  const tiltTarget: readonly [number, number] = [(x / vw - 0.5) * TILT.x, (y / vh - 0.5) * TILT.y];
+  const draws = spot.on === 'page' && !state.calm;
+  return {
+    ...state,
+    tiltTarget: state.calm ? [0, 0] : tiltTarget,
+    lensOn: front,
+    lens: front ? { ...state.lens, u: spot.u, v: spot.v } : state.lens,
+    liftSlot: spot.on === 'behind' ? spot.slot : null,
+    trail: draws ? strokeTo(state.trail, x, y, seconds, random) : liftPen(state.trail),
+  };
+};
+
+export const pointAway = (state: AppState): AppState => ({
+  ...state,
+  tiltTarget: [0, 0],
+  lensOn: false,
+  liftSlot: null,
+  trail: liftPen(state.trail),
+});

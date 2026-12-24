@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en" style="{{colours}}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
+    <script>
+      // "live" hides the plain page and makes room for the painted one, which src/main.ts starts in every
+      // browser marked here as "data-paintable". Adding ?plain to an address always shows the plain page.
+      (() => {
+        const root = document.documentElement;
+        if (new URLSearchParams(location.search).has('plain')) return;
+        if (!document.createElement('canvas').getContext('webgl2')) return;
+        root.setAttribute('data-paintable', '');
+        // The same windows as in src/main.ts: a smaller one has no room for a painting and its words.
+        root.classList.toggle('live', matchMedia('(min-width: 300px) and (min-height: 270px)').matches);
+        // Nobody may be left with an empty page, so the plain one comes back when the script fails, and
+        // while it is still on its way over a slow line. When it does arrive it sets "live" again.
+        const comeBack = () => {
+          const ui = document.getElementById('ui');
+          if (!ui || !ui.firstChild) root.classList.remove('live');
+        };
+        addEventListener('error', ({ target }) => {
+          if (target === window || target instanceof HTMLScriptElement) comeBack();
+        }, true);
+        setTimeout(comeBack, 3000);
+      })();
+    </script>
+    <!--head-->
+    <link rel="stylesheet" href="/src/styles/fallback.css">
+  </head>
+  <body data-route="{{route}}" data-slug="{{slug}}" style="{{colours}}">
+    <!--body-->
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

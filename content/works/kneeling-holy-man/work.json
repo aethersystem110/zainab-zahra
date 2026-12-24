@@ -1,0 +1,24 @@
+{
+  "title": "Portrait of a kneeling holy man",
+  "kind": "miniature",
+  "date": "about 1556 to 1560",
+  "place": "Court of Akbar, India",
+  "medium": "Gum tempera, ink and gold on paper",
+  "size": { "width": 70, "height": 119 },
+  "standIn": {
+    "painter": "Attributed to Mir Sayyid Ali",
+    "museum": "Cleveland Museum of Art",
+    "accession": "2013.295",
+    "url": "https://clevelandart.org/art/2013.295",
+    "licence": "CC0"
+  },
+  "colours": { "page": "#c96a33", "name": "#4f8cc4", "ink": "#24120a" },
+  "letters": { "zoom": 5, "left": [0.424, 0.624], "right": [0.555, 0.805] },
+  "pigments": [
+    { "name": "dark orange", "hex": "#cc7144" },
+    { "name": "sky blue", "hex": "#6b96c1" },
+    { "name": "golden yellow", "hex": "#d8ad3c" },
+    { "name": "cream", "hex": "#dddbcc" },
+    { "name": "dark green", "hex": "#45543d" }
+  ]
+}

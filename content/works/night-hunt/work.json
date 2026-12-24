@@ -1,0 +1,26 @@
+{
+  "title": "White deer in torchlight",
+  "detailOf": "Maharana Jagat Singh II of Mewar Dressed as a Bhil, Hunting Deer at Night",
+  "kind": "abstract",
+  "date": "about 1735 to 1740",
+  "place": "Mewar, India",
+  "medium": "Gum tempera, ink and gold on paper",
+  "size": { "width": 85, "height": 96 },
+  "standIn": {
+    "painter": "Attributed to Chokha",
+    "museum": "Cleveland Museum of Art",
+    "accession": "2018.146",
+    "url": "https://clevelandart.org/art/2018.146",
+    "licence": "CC0"
+  },
+  "crop": [0.6189, 0.2643, 1, 0.8869],
+  "colours": { "page": "#6f86a3", "name": "#d9b45a", "ink": "#10151d" },
+  "letters": { "zoom": 5, "left": [0.698, 0.591], "right": [0.709, 0.545] },
+  "pigments": [
+    { "name": "golden yellow", "hex": "#e9b75e" },
+    { "name": "cream", "hex": "#e5c7a5" },
+    { "name": "dark olive green", "hex": "#514a20" },
+    { "name": "brown", "hex": "#81582a" },
+    { "name": "black", "hex": "#252326" }
+  ]
+}

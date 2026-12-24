@@ -1,0 +1,30 @@
+{
+  "name": "zainab-zahra",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Portfolio of Zainab Zahra, miniature and abstract painter",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "art": "node scripts/build-art.ts",
+    "dev": "npm run art && vite",
+    "build": "npm run art && tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "check": "npm run art && tsc --noEmit",
+    "test": "vitest run",
+    "coverage": "vitest run --coverage",
+    "e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^22.20.8",
+    "@vitest/coverage-v8": "^5.1.2",
+    "sharp": "^0.35.6",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,106 @@
+import { describe, expect, test } from 'vitest';
+import * as act from '../../src/app/actions.ts';
+import { FILTERS, seeded, pick, Visitor, worksOf } from './app.fixture.ts';
+
+const kindInFront = (v: Visitor): string => act.workInFront(v.state).kind;
+
+describe('a filter', () => {
+  test('puts a work of its kind in front and turns through each of them once', () => {
+    for (const filter of ['miniature', 'abstract'] as const) {
+      for (let work = 0; work < 9; work += 1) {
+        const v = new Visitor({ count: 9, work });
+        v.does((s) => act.pickFilter(s, filter)).settle();
+        const wanted = v.state.works.flatMap((w, i) => (w.kind === filter ? [i] : []));
+        const seen = wanted.map(() => {
+          const { front } = v;
+          v.doesNow((s, now) => act.step(s, 1, now)).settle();
+          return front;
+        });
+        expect([...seen].sort((a, b) => a - b)).toEqual(wanted);
+        expect(v.front).toBe(seen[0]);
+      }
+    }
+  });
+
+  test('keeps the work in front when it belongs to it', () => {
+    const v = new Visitor({ work: 3 });
+    v.does((s) => act.pickFilter(s, 'miniature')).settle();
+    expect(v.front).toBe(3);
+    v.does((s) => act.pickFilter(s, 'all')).settle();
+    expect(v.front).toBe(3);
+  });
+
+  test('the last one picked wins, however fast they are picked', () => {
+    for (let seed = 1; seed <= 60; seed += 1) {
+      const random = seeded(seed);
+      const v = new Visitor({ work: seed % 12 });
+      let last: (typeof FILTERS)[number] = 'all';
+      for (let i = 0; i < 5; i += 1) {
+        last = pick(random, FILTERS);
+        v.does((s) => act.pickFilter(s, last)).frames(Math.floor(random() * 12));
+      }
+      expect(v.settle()).toBeLessThan(6);
+      expect([v.state.filter, v.state.nextFilter, v.state.squared.x], `seed ${seed}`).toEqual([last, null, 0]);
+      if (last !== 'all') expect(kindInFront(v), `seed ${seed}`).toBe(last);
+    }
+  });
+
+  test('picked beside an opened painting or the text about her leads back to the deck', () => {
+    for (const mode of ['work', 'about'] as const) {
+      for (const filter of FILTERS) {
+        const v = new Visitor({ mode });
+        v.does((s) => act.pickFilter(s, filter)).settle();
+        expect([v.state.mode, v.state.filter, v.state.open.x, v.state.turned.x]).toEqual(['deck', filter, 0, 0]);
+      }
+    }
+  });
+  test('a painting opened right after a filter was picked stays the one that is open', () => {
+    const v = new Visitor();
+    v.does((s) => act.pickFilter(s, 'abstract')).frame().does(act.openFront);
+    const named = v.front;
+    v.settle();
+    expect(v.front).toBe(named);
+  });
+  test('for which there is no work yet does not stop the site', () => {
+    const v = new Visitor({ works: worksOf(4, () => 'miniature') });
+    v.does((s) => act.pickFilter(s, 'abstract')).waits(1);
+    expect(act.workInFront(v.state)).toBeDefined();
+  });
+});
+
+describe('going to a work by its address', () => {
+  test('puts exactly that work in front, at once and for good, whatever the filter says', () => {
+    for (const [filter, start] of [['all', 7], ['miniature', 6], ['abstract', 7]] as const) {
+      for (let work = 0; work < 15; work += 1) {
+        for (const mode of ['deck', 'work'] as const) {
+          const v = new Visitor({ count: 15, work: start });
+          v.does((s) => act.pickFilter(s, filter)).settle();
+          if (mode === 'work') v.does(act.openFront).settle();
+          v.does((s) => act.goToWork(s, work));
+          expect(v.front).toBe(work);
+          expect(v.settle()).toBeLessThan(6);
+          expect([v.front, v.state.mode]).toEqual([work, mode]);
+        }
+      }
+    }
+  });
+  test('works too when the last filter left its work in the deck', () => {
+    const v = new Visitor({ count: 15, work: 7 });
+    v.does((s) => act.pickFilter(s, 'miniature')).settle();
+    expect(v.front).toBe(8);
+    v.does((s) => act.goToWork(s, 6));
+    expect(v.front).toBe(6);
+  });
+
+  test('keeps the filter when the work belongs to it, and shows all works when it does not', () => {
+    const v = new Visitor();
+    v.does((s) => act.pickFilter(s, 'miniature')).settle();
+    expect(v.does((s) => act.goToWork(s, 9)).state.filter).toBe('miniature');
+    expect(v.does((s) => act.goToWork(s, 4)).state.filter).toBe('all');
+  });
+
+  test('of the work that is already in front changes nothing', () => {
+    const v = new Visitor({ work: 5 });
+    expect(act.goToWork(v.state, 5)).toBe(v.state);
+  });
+});

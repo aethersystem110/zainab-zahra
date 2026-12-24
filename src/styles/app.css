@@ -1,0 +1,350 @@
+/* The interface on top of the painted page. Everything here applies only while <html> has the class "live". */
+
+.live {
+  --title: Savate, 'Trebuchet MS', sans-serif;
+  --text: 'Anek Latin', 'Segoe UI', system-ui, sans-serif;
+  --edge: clamp(18px, 2.5vw, 44px);
+  --settle: cubic-bezier(0.16, 1, 0.3, 1);
+  /* one brush stroke, used as a mask */
+  --stroke: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 16' preserveAspectRatio='none'%3E%3Cpath d='M1 9.5C9 4.2 32 2.6 58 3.4c24 .7 45-.9 61 2.2-9 1.2-14 .9-12 2.2 3 1.6-7 1.8-18 2.4C68 11.3 41 11 24 13.6 12 15.4 2 13.8 1 9.5z'/%3E%3C/svg%3E");
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--page);
+}
+
+.live body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--page);
+  color: var(--ink);
+}
+
+.live #stage {
+  position: fixed;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+html:not(.live) :is(#stage, #ui), .live #stage[hidden] { display: none; }
+
+.live #ui {
+  font: 440 1rem/1.38 var(--text);
+  color: var(--ink);
+  transition: color 0.2s;
+}
+
+.live #ui > * { position: fixed; z-index: 1; }
+.live[data-waiting] #ui > * { visibility: hidden; }
+
+#ui :is(h2, p) { margin: 0; }
+#ui [hidden] { display: none !important; }
+
+#ui :is(button, a) {
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+#ui :is(button, a, article):focus { outline: none; }
+
+/* an outline helps whoever uses the keyboard; after a click it would only be in the way */
+.live:not([data-by-pointer]) #ui :is(button, a, article):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 5px;
+}
+
+/* the list of paintings lies hidden under the page; its focus shows on the painting in front */
+#ui .ring {
+  top: 0;
+  left: 0;
+  outline: 3px solid var(--ink);
+  outline-offset: 12px;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.live[data-in-list]:not([data-by-pointer]) #ui .ring { visibility: visible; }
+
+#ui .sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---- the title and its facts ---- */
+
+#ui .caption {
+  left: calc(var(--edge) + env(safe-area-inset-left));
+  bottom: calc(var(--edge) * 0.8 + env(safe-area-inset-bottom));
+  /* what the deck or an opened painting leaves free, see roomForText in interface.ts */
+  width: min(var(--room, 250px) - var(--edge) - 14px, 32rem);
+  pointer-events: none;
+}
+
+#ui .caption a { pointer-events: auto; }
+
+#ui .caption h2 {
+  margin-bottom: 0.32em;
+  font: 560 clamp(1.5rem, 1.05rem + 0.95vw, 2.35rem)/1.04 var(--title);
+  letter-spacing: -0.018em;
+  text-wrap: balance;
+}
+
+#ui .caption p { text-wrap: pretty; }
+#ui .caption .stand-in { text-wrap: balance; }
+#ui .stand-in a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+#ui .stand-in a:hover { text-decoration-thickness: 2px; }
+
+#ui .note { margin-block: 0.6em; }
+
+/* the new text is brushed over the old one, away from the painting like the page itself */
+#ui .laid { animation: laid 0.42s cubic-bezier(0.3, 0, 0.2, 1) both; }
+
+@keyframes laid {
+  from { clip-path: inset(-12% -4% -12% 104%); }
+  to { clip-path: inset(-12% -4% -12% -4%); }
+}
+
+/* ---- the words at the bottom right ---- */
+
+#ui :is(.menu, .tools) {
+  right: calc(var(--edge) + env(safe-area-inset-right));
+  bottom: calc(var(--edge) * 0.8 + env(safe-area-inset-bottom) - 0.45rem);
+  font-size: 1.0625rem;
+}
+
+#ui .menu, #ui .menu > div, #ui .tools > div { display: flex; gap: clamp(1.1rem, 1.7vw, 1.9rem); }
+#ui .tools { display: grid; justify-items: end; }
+
+#ui :is(.menu, .tools) :is(button, a) {
+  position: relative;
+  padding-block: 0.45rem;
+}
+
+#ui :is(.menu, .tools) :is(button, a)::after {
+  content: '';
+  position: absolute;
+  inset: auto -0.35em -0.02em;
+  height: 0.5em;
+  background: var(--ink);
+  mask: var(--stroke) center / 100% 100% no-repeat;
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 0.34s var(--settle);
+}
+
+#ui :is(.menu, .tools) :is(button, a):is([aria-pressed='true'], [aria-current])::after { clip-path: inset(0); }
+
+@media (hover: hover) {
+  #ui :is(.menu, .tools) :is(button, a):hover::after { clip-path: inset(0 0 0 0); }
+}
+
+/* ---- an opened painting ---- */
+
+#ui .close {
+  top: calc(var(--edge) * 0.6 + env(safe-area-inset-top));
+  right: calc(var(--edge) + env(safe-area-inset-right) - 0.9rem);
+  padding: 0.6rem 0.9rem;
+  font-size: 1.0625rem;
+}
+
+#ui .palette {
+  right: calc(var(--edge) + env(safe-area-inset-right));
+  top: 50%;
+  display: grid;
+  gap: 0.35rem;
+  translate: 0 -50%;
+}
+
+#ui .dab {
+  display: block;
+  width: 4.6rem;
+  height: 2.75rem;
+  transform-origin: 100% 50%;
+  transition: transform 0.3s var(--settle);
+}
+
+#ui .dab svg { display: block; width: 100%; height: 100%; overflow: visible; }
+#ui .dab path { fill: var(--dab); stroke: var(--ink); stroke-width: 0; transition: stroke-width 0.15s; }
+#ui .dab[data-faint] path { stroke-width: 1px; }
+#ui .dab[aria-pressed='true'] path { stroke-width: 1.8px; }
+@media (hover: hover) { #ui .dab:hover { transform: scaleX(1.32); } }
+
+#ui .scale {
+  bottom: calc(1.1rem + env(safe-area-inset-bottom));
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  translate: -50% 0;
+  padding: 0.35rem 0.8rem;
+  pointer-events: none;
+}
+
+#ui .bar {
+  height: 0.45rem;
+  border: solid currentcolor;
+  border-width: 0 1.5px 1.5px;
+}
+
+/* what belongs to the other view waits out of sight, and out of reach of the keyboard */
+.live:not([data-mode='work']) #ui :is(.palette, .tools, .close, .scale),
+.live[data-mode='work'] #ui .menu,
+.live[data-crowded] #ui :is(.caption, .palette),
+.live[data-crowded]:not([data-life]) #ui .tools,
+.live[data-life] #ui :is(.palette, .scale) {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.16s, visibility 0s 0.16s;
+}
+
+#ui :is(.palette, .tools, .close, .scale, .menu, .caption) { transition: opacity 0.3s 0.12s; }
+
+/* over the painting itself, words need paper under them */
+.live[data-crowded] #ui :is(.close, .scale) { background: var(--page); }
+.live[data-crowded][data-life] #ui .tools { background: var(--page); box-shadow: 0 0 0 0.9rem var(--page); }
+
+/* ---- pointing at a folio further back ---- */
+
+#ui .peek {
+  top: 0;
+  left: 0;
+  font: 560 1.5rem/1 var(--title);
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.14s;
+}
+
+#ui .peek[data-on] { opacity: 1; }
+
+/* ---- life size ---- */
+
+#ui .bank-card {
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  border: 1.5px solid currentcolor;
+  border-radius: 3.7% / 5.9%;
+  background: var(--page);
+}
+
+#ui .bank-card[data-short] {
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+}
+
+#ui .bank-card p {
+  padding: 1rem 1.2rem;
+  font-size: 0.9375rem;
+}
+
+#ui .corner {
+  position: absolute;
+  right: -1.4rem;
+  bottom: -1.4rem;
+  width: 2.8rem;
+  height: 2.8rem;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+#ui .corner::before {
+  content: '';
+  position: absolute;
+  inset: 0.85rem;
+  border: solid currentcolor;
+  border-width: 0 4px 4px 0;
+}
+
+/* ---- the back of the folio ---- */
+
+#ui .about-back {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 1.05em;
+  padding: clamp(1.3rem, 4.2vh, 3rem) clamp(1.3rem, 2.7vw, 3rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: clamp(0.9375rem, 2.05vh, 1.25rem);
+  line-height: 1.46;
+}
+
+#ui .about-back p { text-wrap: pretty; }
+#ui .about-back p:first-child { font-size: 1.35em; line-height: 1.3; font-weight: 500; }
+#ui .about-back a { text-decoration: underline; text-underline-offset: 0.18em; }
+#ui .about-back button { align-self: flex-start; margin-top: auto; padding-block: 0.4rem; text-decoration: underline; text-underline-offset: 0.18em; }
+
+/* ---- low windows, such as a phone on its side; frameOf in layout.ts decides which ---- */
+
+:where([data-low]:not([data-stacked])) {
+  &.live:not([data-crowded]) #ui .scale { display: none; }
+  &.live[data-mode='about'] #ui .caption { visibility: hidden; }
+  &.live:not([data-mode='work']) #ui .origin { display: none; }
+  &.live #ui { font-size: 0.875rem; }
+  #ui .caption h2 { font-size: 1.35rem; }
+  #ui :is(.menu, .tools, .close) { font-size: 0.9375rem; }
+  #ui .palette { top: calc(50% - 0.6rem); gap: 0; }
+  #ui .dab { width: 3.6rem; height: 2rem; }
+}
+
+/* ---- upright and square windows; frameOf in layout.ts decides which ---- */
+
+:where([data-stacked]) {
+  /* dabs, text and menu stand on each other at the bottom, however many lines the text has */
+  &.live #ui {
+    position: fixed;
+    inset: auto calc(var(--edge) + env(safe-area-inset-right)) env(safe-area-inset-bottom) calc(var(--edge) + env(safe-area-inset-left));
+    display: grid;
+    font-size: clamp(0.875rem, 0.55rem + 1.45vw, 1.25rem);
+    pointer-events: none;
+  }
+
+  &.live #ui > :is(.palette, .caption, .menu, .tools) { position: static; }
+  #ui > :is(.palette, .menu, .tools, .close, .bank-card, .about-back) { pointer-events: auto; }
+  #ui .palette { grid-row: 1; }
+  #ui .caption { grid-row: 2; width: auto; }
+  #ui :is(.menu, .tools) { grid-area: 3 / 1; justify-content: space-between; font-size: 1.07em; }
+
+  #ui .caption h2 { margin-bottom: 0.22em; font-size: 1.5em; }
+  &.live:not([data-mode='work']) #ui .origin { display: none; }
+
+  #ui .menu > div { gap: 1.15em; }
+  #ui .tools { display: flex; }
+  #ui .tools > div { gap: 1.15em; }
+  #ui :is(.menu, .tools) :is(button, a) { padding-block: 0.72em 0.8em; }
+  #ui :is(.menu, .tools) :is(button, a)::after { bottom: 0.32em; }
+
+  #ui .palette { display: flex; gap: 0.1rem; margin: 0 0 0.5rem -0.3rem; translate: none; }
+  #ui .dab { width: 3.4rem; height: 2.75rem; }
+  #ui .close { top: calc(0.4rem + env(safe-area-inset-top)); right: calc(var(--edge) - 0.9rem); }
+
+  /* the paper under the words reaches both edges and the bottom of the screen */
+  &.live[data-crowded][data-life] #ui .tools {
+    box-shadow: 0 0 0 100vmax var(--page);
+    clip-path: inset(-0.4rem -100vmax -100vmax);
+  }
+  &.live:not([data-crowded]) #ui .scale { display: none; }
+  &.live[data-mode='about'] #ui .caption { visibility: hidden; }
+  &.live[data-low] #ui :is(.origin, .closer) { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #ui *, #ui { animation: none !important; transition-duration: 0.01s !important; }
+}

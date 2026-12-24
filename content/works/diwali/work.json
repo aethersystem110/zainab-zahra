@@ -1,0 +1,25 @@
+{
+  "title": "Royal women celebrating Diwali",
+  "detailOf": "Royal women celebrating Diwali",
+  "kind": "miniature",
+  "date": "about 1760",
+  "place": "Lucknow, India",
+  "medium": "Gum tempera and gold on paper",
+  "size": { "width": 142, "height": 203 },
+  "standIn": {
+    "museum": "Cleveland Museum of Art",
+    "accession": "1971.82",
+    "url": "https://clevelandart.org/art/1971.82",
+    "licence": "CC0"
+  },
+  "crop": [0.2644, 0, 0.8423, 1],
+  "colours": { "page": "#33211b", "name": "#d9a043", "ink": "#f3e2c2" },
+  "letters": { "zoom": 4.5, "left": [0.409, 0.152], "right": [0.582, 0.142] },
+  "pigments": [
+    { "name": "golden orange", "hex": "#dfa34b" },
+    { "name": "dark brown", "hex": "#463022" },
+    { "name": "dark green", "hex": "#435521" },
+    { "name": "orange red", "hex": "#ef692c" },
+    { "name": "pink", "hex": "#c58a9c" }
+  ]
+}
