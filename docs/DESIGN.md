@@ -4,29 +4,44 @@ One idea: **distance**. Far away a painting is abstract. At reading distance it 
 brush marks again. Her two bodies of work, abstracts and Mughal miniatures, are the same thing at two distances.
 
 ## The first screen
-- A deck of album folios. The front folio's margin colour **is** the page colour, so the painting sits directly on
-  the page. The folios behind show as strips of their own page colours. No shadows, no rounded corners, flat colour.
-- Her name flanks the deck in *gulzar*: huge letters cut out of an enlarged detail of the front painting, with a thin
-  ink outline. Latin and Urdu alternate from folio to folio. There is no other logo.
-- Bottom left: the title and its facts. Bottom right: All, Miniatures, Abstract, About. Nothing else.
+- A deck of album folios. The front folio's margin colour **is** the page colour, so nothing is left of the margin but
+  the ruled lines around the painting. The folios behind show as strips of their own page colours, and the one just
+  passed lies at the lower edge. No shadows, no rounded corners, flat colour.
+- Her name in *gulzar*: huge letters cut out of an enlarged detail of the front painting, with a thin ink outline. On a
+  wide window the two words stand left and right, and their inner ends lie behind the painting, so name and painting
+  are one thing. On a phone one word stands above the deck and one below. Latin and Urdu alternate from folio to folio.
+  There is no other logo.
+- Bottom left: the title and its facts. Bottom right: All, Miniatures, Abstracts, About. Nothing else. While all
+  paintings are of one kind, only About is there.
+- Page colours come out of the paintings, chosen by hand or by the build. It warns when two pages that follow each
+  other are too similar for the change to show.
 
 ## Motion
 - Scrolling turns the folios. The next page colour is thrown outward from the painting in brush strokes; it is a pure
-  function of scroll position, so it runs backwards when the hand does. Fast scrolling skips pages, never flashes.
+  function of scroll position, so it runs backwards when the hand does.
+- Fast scrolling skips pages, and folios that race past take on the colour of the page. Nothing large may flash more
+  than three times a second.
 - A folio far back, or moving, is painted in broad dabs. As it arrives, finer strokes land until the painting is there.
   The same dabs, from a tiny colour grid in the page itself, are the loading state. There is never an empty box.
 - One orchestrated moment: on load the window is an abstract of the first painting; the page colour is brushed over it
   and her name stays unpainted.
+- No colour and no picture is ever switched in a single frame: it is painted, faded or carried there. A click is
+  answered at once, also while something else still moves.
 - Still when nobody touches it: no frames are drawn.
+- For people who ask their device for less motion, everything is a plain cut, at most one every 0.4 seconds.
 
 ## Touching it
 - Move over the painting: her name becomes the magnifying glass and shows that spot.
 - Move over the page: the pointer leaves short strokes that let the next page show through.
-- Point at a folio behind: it lifts and says what it is. Click brings it forward.
-- Open a painting: come closer. Scroll or pinch goes on until only brush marks are left, with a scale bar in real
-  millimetres. Colours from the painting can be isolated, and one click makes one the page. "Life size" shows the
-  painting at its real size next to a bank card.
-- About is the back of the folio: the front card turns over.
+- Move along the folios behind: they lift like a wave, and the one under the pointer says what it is. A click brings
+  it forward.
+- Open a painting: come closer. Her name becomes small and goes to the upper left corner, the second word behind the
+  painting. There it is the way back to the deck. Scroll or pinch goes on until only brush marks are left, with a scale
+  bar in real millimetres. "Life size" shows the painting at its real size next to a bank card.
+- Rest on a dab of colour: only that colour of the painting stays. A click makes it the page. A colour that would leave
+  next to nothing of the painting is no dab: the build leaves it out.
+- About is the back of the folio: the front card turns over, and its back is as high as the text. Her name stands around
+  it as it stands around a painting, and goes to the corner only where there is no room.
 
 ## Type
 Savate (name and titles only, 24 px and up). Anek Latin 440 at 96 % width for everything else, 15 to 17 px.
