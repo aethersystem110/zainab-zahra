@@ -19,12 +19,20 @@ brush marks again. Her two bodies of work, abstracts and Mughal miniatures, are 
 ## Motion
 - Scrolling turns the folios. The next page colour is thrown outward from the painting in brush strokes; it is a pure
   function of scroll position, so it runs backwards when the hand does.
-- Fast scrolling skips pages, and folios that race past take on the colour of the page. Nothing large may flash more
-  than three times a second.
+- The words belong to the page: they change, and take its ink, when the strokes have gone over the place where they
+  stand. A painting that passes over them covers the old words and uncovers the new ones.
+- One change of page is painted after the other, each to its end. Fast scrolling skips pages, and folios that race past
+  take on the colour of the page. Nothing large may flash more than three times a second.
+- The way to a painting far off goes through the deck, however far it is.
+- Beside an opened painting the next one is painted onto the page: its lines are ruled from corner to corner, then its
+  dabs land. Going back takes them off again.
 - A folio far back, or moving, is painted in broad dabs. As it arrives, finer strokes land until the painting is there.
   The same dabs, from a tiny colour grid in the page itself, are the loading state. There is never an empty box.
 - One orchestrated moment: on load the window is an abstract of the first painting; the page colour is brushed over it
-  and her name stays unpainted.
+  and her name stays unpainted. It waits 1.2 seconds for the painting at the most, because the dabs stand in for it, and
+  runs four times as fast as soon as the visitor does something. A link to one painting goes there without it.
+- Pictures come in the order in which somebody would miss them: the front painting, what fills her name, the next one.
+  Letters that come late are written, and what fills them soaks in. Small screens get smaller pictures.
 - No colour and no picture is ever switched in a single frame: it is painted, faded or carried there. A click is
   answered at once, also while something else still moves.
 - Still when nobody touches it: no frames are drawn.
@@ -42,6 +50,20 @@ brush marks again. Her two bodies of work, abstracts and Mughal miniatures, are 
   next to nothing of the painting is no dab: the build leaves it out.
 - About is the back of the folio: the front card turns over, and its back is as high as the text. Her name stands around
   it as it stands around a painting, and goes to the corner only where there is no room.
+- A trackpad push turns as many folios as it is long, and at least one; its echo turns nothing. A click of a wheel turns
+  exactly one.
+
+## With a finger
+- The folio sticks to the finger, up and down or to the side, and a flick is enough to turn it. A finger may start
+  anywhere, also on words and buttons; there a tap does what they say.
+- Resting on the painting is the magnifying glass. Resting on the dabs and sliding along them shows one colour after the
+  other.
+- In an opened painting one tap comes three times closer and keeps the spot under the finger, two fingers do it by hand,
+  and a painting that is thrown glides on. Pulling the whole painting down, or a tap on the bare page, puts it back.
+- Words and buttons keep clear of cameras and of the bar at the bottom of the screen.
+
+## On paper
+The plain page is printed, one painting to a sheet in its own colour. Of an opened painting only its own sheet.
 
 ## Type
 Savate (name and titles only, 24 px and up). Anek Latin 440 at 96 % width for everything else, 15 to 17 px.
