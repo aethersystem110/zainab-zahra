@@ -219,6 +219,12 @@ describe('the preview of the finished site', () => {
     expect(html).toContain('There is no page at this address.');
   });
 
+  it('answers the address of a folder without a page with 404.html too', async () => {
+    const { status, html } = await asked(origin, `${BASE}work/`, statusAndText);
+    expect(status).toBe(404);
+    expect(html).toContain('There is no page at this address.');
+  });
+
   it('sends an address without its last slash on, as GitHub Pages does', async () => {
     const answer = await asked(origin, `${BASE}work/tiger-hunt?plain`, async ({ status, headers }) => ({
       status,

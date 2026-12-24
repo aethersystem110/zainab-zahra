@@ -12,6 +12,8 @@ export default defineConfig({
   plugins: [pages()],
   build: {
     target: 'es2022',
+    // The plain page is for browsers that are too old for the painted one, so the style sheet has to suit them.
+    cssTarget: ['chrome88', 'firefox78', 'safari14', 'ios14'],
     // One style sheet and one script: fewer requests than any split of a site this small.
     cssCodeSplit: false,
     modulePreload: { polyfill: false },

@@ -25,8 +25,9 @@
   --vh: 1vh;
   background: var(--page);
   scrollbar-color: var(--ink) var(--page);
+  /* phones can force a dark mode on every page: it turns dark words white and leaves the page behind them light */
+  color-scheme: only light;
   -webkit-text-size-adjust: 100%;
-  text-size-adjust: 100%;
 }
 
 /* A hundredth of the window's height, without the bars of a phone's browser. Browsers too old for the painted
@@ -65,9 +66,9 @@ html:not(.live) {
     /* the same on both sides, also beside the camera of a phone that lies on its side */
     --side: max(var(--edge), env(safe-area-inset-left), env(safe-area-inset-right));
     /* the size of her name in a small line, the height of the row below it, and that of the head of the page */
-    --type: clamp(1.5rem, 1.15rem + 0.75vw, 2.1rem);
+    --type: min(clamp(1.5rem, 1.15rem + 0.75vw, 2.1rem), (100vw - 2 * var(--side)) / 5.96);
     --row: 0rem;
-    --head: calc(var(--edge) + 3.4rem + var(--row));
+    --head: calc(var(--edge) + 3.9rem + var(--row));
     margin: 0;
     background: var(--page);
     color: var(--ink);
@@ -77,7 +78,7 @@ html:not(.live) {
     print-color-adjust: exact;
   }
 
-  & :is(h1, h2, p, ol) { margin: 0; padding: 0; }
+  & :is(h1, h2, p, ol) { margin: 0; padding: 0; overflow-wrap: anywhere; }
   & p { text-wrap: pretty; }
   & .whole { white-space: nowrap; }
   & ol { list-style: none; }
@@ -88,14 +89,9 @@ html:not(.live) {
     text-wrap: balance;
   }
 
-  & a {
-    color: inherit;
-    text-decoration-thickness: 1px;
-    text-underline-offset: 0.18em;
-  }
-
+  & a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
   & a:hover { text-decoration-thickness: 2px; }
-  & a:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+  & a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
   /* ---- the head of the page: her name in one small line, and two links ---- */
 
@@ -107,20 +103,12 @@ html:not(.live) {
     justify-content: space-between;
     height: var(--head);
     padding: var(--edge) var(--side) 0;
+    overflow-x: clip;
     scroll-snap-align: start;
   }
 
-  & .name a {
-    font: 820 var(--type) / 1.5 var(--title);
-    white-space: nowrap;
-    text-decoration: none;
-  }
-
-  & .name [lang] {
-    margin-inline-start: 0.15em;
-    font: 400 0.86em/1 var(--urdu);
-    font-synthesis: none;
-  }
+  & .name a { font: 820 var(--type) / 1.5 var(--title); white-space: nowrap; text-decoration: none; }
+  & .name [lang] { margin-inline-start: 0.15em; font: 400 0.86em/1 var(--urdu); font-synthesis: none; }
 
   & nav { display: grid; align-content: start; font-size: 1.0625rem; }
   & nav a { padding-block: 0.2rem; text-decoration: none; }
@@ -145,13 +133,7 @@ html:not(.live) {
 
   & .picture { display: block; place-self: center; padding: calc(var(--hair) + var(--gap)); }
   & .picture:focus-visible { outline-width: calc(var(--hair) + 3px); }
-
-  & img {
-    display: block;
-    width: var(--w);
-    height: auto;
-    outline: var(--hair) solid var(--ink);
-  }
+  & img { display: block; width: var(--w); height: auto; outline: var(--hair) solid var(--ink); }
 
   /* ---- a work on its page ---- */
 
@@ -208,15 +190,12 @@ html:not(.live) {
     scroll-margin-top: var(--edge);
   }
 
-  & .about::before {
-    content: '';
-    position: absolute;
-    inset: var(--gap);
-    border: var(--hair) solid var(--ink);
-    pointer-events: none;
-  }
+  & .about::before { content: ''; position: absolute; inset: var(--gap); border: var(--hair) solid; pointer-events: none; }
 
   & .about h2 + p { font-size: 1.35em; font-weight: 500; line-height: 1.26; }
+  /* on a page that is not full the last lines stand at its foot: the contact, or else the last paragraph */
+  & .about > p:not(.contact) + :is(.contact, p:last-child) { margin-top: auto; }
+  & .contact + .contact { margin-top: -0.6em; }
 
   /* ---- a wrong address ---- */
 
@@ -235,7 +214,7 @@ html:not(.live) {
   & :is([data-route='deck'], [data-route='about']) {
     /* it fills the width of a narrow window, where 5.96 is its length at a type size of 1, but not a low one */
     --size: min((100vw - 2 * var(--side)) / 5.96, 24 * var(--vh));
-    --head: calc(var(--edge) + var(--size) * 2.95 + var(--row));
+    --head: calc(var(--edge) + var(--size) * 3.05 + var(--row));
 
     & .site { display: block; }
 
@@ -243,6 +222,8 @@ html:not(.live) {
       --line: max(1px, var(--size) / 110);
       display: grid;
       grid-template-columns: auto auto;
+      /* the gap is for a wider font, where nothing would be left between the words */
+      gap: 0 0.11em;
       justify-content: space-between;
       padding-top: 0.06em;
       font: 820 var(--size) / 0.86 var(--title);
@@ -250,13 +231,7 @@ html:not(.live) {
         drop-shadow(0 var(--line) var(--ink)) drop-shadow(0 calc(-1 * var(--line)) var(--ink));
     }
 
-    & .name [lang] {
-      grid-column: 1 / -1;
-      display: flex;
-      gap: 0.18em;
-      margin: 0;
-      font: 700 1.05em/1.5 var(--urdu);
-    }
+    & .name [lang] { grid-column: 1 / -1; display: flex; gap: 0.18em; margin: 0; font: 700 1.05em/1.5 var(--urdu); }
 
     /* Gulzar: letters filled with an enlarged detail of the first painting. The spot that was chosen for a word
        lies in the middle of it, and the painting is as much larger than the word as in the painted version.
@@ -277,6 +252,9 @@ html:not(.live) {
         linear-gradient(var(--name) 0 0);
       -webkit-background-clip: text;
       background-clip: text;
+
+      /* a contrast theme of Windows would lay a plate under each word, and the lower words over the upper ones */
+      @media (forced-colors: active) { background: none; color: LinkText; forced-color-adjust: none; }
     }
 
     & .name [lang] > * { --middle: 0.12em; }
@@ -302,7 +280,7 @@ html:not(.live) {
 
 /* ---- where a line is too short for her name in both scripts, or in the way of the painting ---- */
 
-@media (max-width: 21.9em), (min-aspect-ratio: 1/1) and (min-width: 43.75em) and (min-height: 21.25em) {
+@media (max-width: 21.9em), (orientation: landscape) and (min-width: 43.75em) and (min-height: 21.25em) {
   html:not(.live) :is([data-route='work'], [data-route='missing']) {
     --head: calc(var(--edge) + 2.8 * var(--type) + 0.5rem + var(--row));
 
@@ -313,7 +291,7 @@ html:not(.live) {
 
 /* ---- wide windows: words on the left, the painting in the middle ---- */
 
-@media (min-aspect-ratio: 1/1) and (min-width: 43.75em) and (min-height: 21.25em) {
+@media (orientation: landscape) and (min-width: 43.75em) and (min-height: 21.25em) {
   html:not(.live) {
     & .site, & .work, & .works:first-child > .work:first-child {
       --words: min(23vw, 27rem);
@@ -321,8 +299,7 @@ html:not(.live) {
       --h: calc(var(--w) * var(--aspect));
       /* from the edge of the window to the outer line */
       --top: calc(50 * var(--vh) - var(--h) / 2 - var(--rules));
-      /* Her large name: as wide as the space beside the painting, and in a low window smaller, because the words
-         stand below it. */
+      /* her large name: as wide as the space beside the painting, and smaller in a low window, for the words below it */
       --size: min(
         ((100vw - var(--w)) / 2 - var(--side) - 3.6vw) / 3.07,
         19 * var(--vh),
@@ -391,8 +368,27 @@ html:not(.live) {
       & .name { position: absolute; inset: calc(var(--top) - var(--size) * 0.09) var(--side) auto; }
       & .name [lang] { justify-content: space-between; }
       & :is(nav, .left, .right) { pointer-events: auto; }
-      & nav { right: var(--side); bottom: calc(var(--top) - 0.75rem); left: auto; }
+      /* level with the lower edge of the painting, or below her name when the painting is a very wide one */
+      & nav {
+        right: var(--side);
+        bottom: min(var(--top) - 0.75rem, 100 * var(--vh) - var(--top) - 2.75 * var(--size) - 2.5rem);
+        left: auto;
+      }
     }
+  }
+}
+
+/* ---- on paper ---- */
+
+@media print {
+  html:not(.live) [data-route] {
+    display: flow-root;
+
+    /* a grid that is printed forgets the negative margins of the letters */
+    & .name a { display: block; text-align-last: justify; }
+    /* anything a hair higher than the rest of the page would move to the next one */
+    & .works:first-child > .work:first-child { --room: calc(100 * var(--vh) - var(--head) - 12rem); min-height: 0; }
+    & .works + .about { break-before: page; }
   }
 }
 

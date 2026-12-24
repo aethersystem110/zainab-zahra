@@ -54,7 +54,7 @@ export const answerLikeGitHub = ({ middlewares }: PreviewServer, dist: string): 
       response.setHeader('Location', withSlash(request.originalUrl ?? address));
       return response.end();
     }
-    if (existsSync(file)) return next();
+    if (existsSync(address.endsWith('/') ? join(file, 'index.html') : file)) return next();
     readFile(join(dist, '404.html'), 'utf8').then((html) => send(response, { found: false, html }), next);
   });
 };
