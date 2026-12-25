@@ -6,8 +6,8 @@ import type { Rect } from '../../src/core/math.ts';
 import { cornerPlace, halvesFor, nameAt, nameInCorner, placeWords, TUCK, wordsOf } from '../../src/core/name.ts';
 import type { Script } from '../../src/core/types.ts';
 import {
-  allFinite, ASPECTS, failing, FRAMES, freeIn, LAPTOP, liesIn, NOTCHED, overlap, SCRIPTS, SHEET, STACKED, TEXTS, WIDE, windowOf,
-  writtenAround, writtenWords,
+  allFinite, ASPECTS, failing, FRAMES, freeIn, LAPTOP, liesIn, NOTCHED, overlap, pieceOf, SCRIPTS, SHEET, SHORT, STACKED, TEXTS,
+  WIDE, windowOf, writtenAround, writtenWords,
 } from './core.fixture.ts';
 
 const FOOT = 128;
@@ -83,7 +83,7 @@ describe.each(SCRIPTS)('her name in the corner, in %s', (script) => {
   it('leaves the opened painting and the button on the other side alone', () => {
     const usual = FRAMES.filter((f) => f.vw >= 640 || f.stacked);
     expect(failing(usual, (f) => ASPECTS.every((aspect) =>
-      cornerOf(f).every((w) => !overlap(w, openedPicture(aspect, f)) && w.x + w.w < f.vw - 90)))).toEqual([]);
+      cornerOf(f).every((w) => !overlap(w, openedPicture(pieceOf(aspect, SHORT), f)) && w.x + w.w < f.vw - 90)))).toEqual([]);
   });
 
   it('is still large enough to be read, and to be hit with a finger', () => {
@@ -143,7 +143,7 @@ describe.each(SCRIPTS)('her name where the camera or a bar covers a part of the 
 
   it('is whole and in sight in the corner, clear of the opened painting', () => {
     expect(failing(NOTCHED, (f) => ASPECTS.every((aspect) =>
-      writtenWords(script, f, aspect, 1).every((w) => liesIn(w, freeIn(f)) && !overlap(w, openedPicture(aspect, f)))))).toEqual([]);
+      writtenWords(script, f, aspect, 1).every((w) => liesIn(w, freeIn(f)) && !overlap(w, openedPicture(pieceOf(aspect, SHORT), f)))))).toEqual([]);
   });
 
   it('leaves the words at the bottom their place above the bar', () => {
@@ -159,7 +159,7 @@ describe('her name in the corner', () => {
     const usable = [...FRAMES, ...NOTCHED].filter((f) => f.stacked || f.vw >= 640);
     for (const script of SCRIPTS) {
       expect(failing(usable, (f) => ASPECTS.every((aspect) => {
-        const { x, y, w, h } = openedPainting(aspect, f);
+        const { x, y, w, h } = openedPainting(pieceOf(aspect, SHORT), f);
         const around: Rect = { x: x - 3, y: y - 3, w: w + 6, h: h + 6 };
         return nameInCorner(SHEET, script, f).every(({ written }) => !overlap(written, around));
       }))).toEqual([]);

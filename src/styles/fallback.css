@@ -85,7 +85,6 @@ html:not(.live) {
 
   & :is(h1, h2, p, ol) { margin: 0; padding: 0; overflow-wrap: anywhere; }
   & p { text-wrap: pretty; }
-  & .whole { white-space: nowrap; }
   & ol { list-style: none; }
 
   & :is(.label, .about, .missing) :is(h1, h2) {
@@ -201,8 +200,8 @@ html:not(.live) {
   & .about::before { content: ''; position: absolute; inset: var(--gap); border: var(--hair) solid; pointer-events: none; }
 
   & .about h2 + p { font-size: 1.35em; font-weight: 500; line-height: 1.26; }
-  /* on a page that is not full the last lines stand at its foot: the contact, or else the last paragraph */
-  & .about > p:not(.contact) + :is(.contact, p:last-child) { margin-top: auto; }
+  /* on a page that is not full, the contact stands at its foot */
+  & .about > p:not(.contact) + .contact { margin-top: auto; }
   & .contact + .contact { margin-top: -0.6em; }
 
   /* ---- a wrong address ---- */

@@ -23,6 +23,8 @@ const PAINTING_WIDTH = 440;
 const MARGIN = 34;
 /** The words are not higher than this share of the picture. */
 const TALLEST = 0.62;
+/** From the frame to the line that says whose the painting is. */
+const BELOW = 21;
 
 export interface NamePlace {
   readonly word: WordId;
@@ -36,6 +38,8 @@ export interface NamePlace {
 export interface OgLayout {
   readonly painting: Rect;
   readonly names: readonly [NamePlace, NamePlace];
+  /** Upper left corner of the line under a museum painting. */
+  readonly line: { readonly left: number; readonly top: number };
 }
 
 /** Latin and Urdu take turns through the deck, as on the site. */
@@ -81,5 +85,9 @@ export function ogLayout(aspect: number, script: Script, sheet: WordSheet): OgLa
   const painting = placePainting(aspect);
   const lines = RULED.reduce((sum, { pixels }) => sum + pixels, 0);
   const framed = { ...painting, left: painting.left - lines, width: painting.width + 2 * lines };
-  return { painting, names: placeNames(framed, script, sheet) };
+  const line = {
+    left: Math.round((OG.width - sheet.notHers.width) / 2),
+    top: painting.top + painting.height + lines + BELOW,
+  };
+  return { painting, names: placeNames(framed, script, sheet), line };
 }

@@ -4,7 +4,8 @@ import { deckAt, depthOf, goTo, tickDeck, turn, type Deck } from '../../src/core
 import { frameOf, openedPicture } from '../../src/core/layout.ts';
 import { refilter, sequenceOf } from '../../src/core/sequence.ts';
 import {
-  allFinite, anyStep, ASPECTS, between, failing, FRAMES, LAPTOP, liesIn, nameOf, poseWith, scrollBy, seeded, upTo, wholeBetween, windowOf,
+  allFinite, anyStep, ASPECTS, between, failing, FRAMES, LAPTOP, liesIn, nameOf, pieceOf, poseWith, scrollBy, seeded, upTo,
+  wholeBetween, windowOf,
 } from './core.fixture.ts';
 
 const MOVED = [LAPTOP, frameOf(280, 480), frameOf(390, 844), frameOf(1024, 768), frameOf(5120, 2160)];
@@ -31,7 +32,7 @@ const wander = (seed: number, see: (deck: Deck, dt: number) => void, frames = 15
 describe('the deck at rest', () => {
   it('shows the front picture whole inside every window', () => {
     expect(failing(FRAMES, (frame) => ASPECTS.every((aspect) => {
-      const front = frontOf(composeFolios(poseWith({ frame, aspects: Array.from({ length: 14 }, () => aspect) })));
+      const front = frontOf(composeFolios(poseWith({ frame, pieces: Array.from({ length: 14 }, () => pieceOf(aspect)) })));
       return liesIn(front.picture, front.paper) && liesIn(front.paper, windowOf(frame)) && front.alpha === 1;
     }))).toEqual([]);
   });
@@ -127,7 +128,7 @@ describe('opening and turning over', () => {
     for (const frame of FRAMES.filter((f) => f.stacked || f.vw >= 600)) {
       const folios = composeFolios(poseWith({ frame, open: 1 }));
       const front = frontOf(folios);
-      const goal = openedPicture(poseWith().aspects[front.work]!, frame);
+      const goal = openedPicture(poseWith().pieces[front.work]!, frame);
       expect(front.picture.x, nameOf(frame)).toBeCloseTo(goal.x, 6);
       expect(front.picture.w).toBeCloseTo(goal.w, 6);
       expect(front.paperAlpha).toBe(0);

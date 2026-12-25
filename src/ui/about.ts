@@ -1,8 +1,8 @@
-import { contactLinks } from '../../plugins/facts.ts';
+import { aboutText, contactLinks } from '../../plugins/facts.ts';
 import { backWidth, type Frame } from '../core/layout.ts';
 import type { Rect } from '../core/math.ts';
 import { eyeOf } from '../render/shaders/card.ts';
-import type { Site } from '../core/types.ts';
+import type { Site, Work } from '../core/types.ts';
 import { button, make, setStyle, toggle } from './dom.ts';
 
 export interface About {
@@ -16,14 +16,14 @@ export interface About {
 const middleOf = ({ x, y, w, h }: Rect): readonly [number, number] => [x + w / 2, y + h / 2];
 
 /** The text on the back of the folio. */
-export const createAbout = (site: Site, onClose: () => void): About => {
+export const createAbout = (site: Site, works: readonly Work[], onClose: () => void): About => {
   const contacts = contactLinks(site.contact).map((c) =>
     make('p', {}, `${c.label}: `, make('a', { href: c.url }, c.text)));
   const back = button('Back to the paintings');
   back.addEventListener('click', onClose);
   const node = make(
     'article', { class: 'about-back', 'aria-label': `About ${site.name}`, hidden: true, tabindex: '-1' },
-    ...site.about.map((text) => make('p', {}, text)),
+    ...aboutText(site, works).map((text) => make('p', {}, text)),
     ...contacts,
     back,
   );

@@ -3,7 +3,7 @@ import * as act from '../../src/app/actions.ts';
 import { pageUnder } from '../../src/app/scene.ts';
 import { wishesOf } from '../../src/app/wishes.ts';
 import { overWords, roomForText } from '../../src/app/words.ts';
-import { placeOfClose, placeOfWords, wordsFrom } from '../../src/core/layout.ts';
+import { placeOfClose, placeOfWords, wordsFrom, type Lengths, type Piece } from '../../src/core/layout.ts';
 import type { Rect } from '../../src/core/math.ts';
 import { between, looks, seeded, Visitor } from './app.fixture.ts';
 import { liesIn, overlap } from './core.fixture.ts';
@@ -12,19 +12,20 @@ const WINDOWS = [[390, 844], [768, 1024], [844, 390], [900, 768], [1440, 900]] a
 const MODES = ['deck', 'work'] as const;
 const VISITS = WINDOWS.flatMap((window) => MODES.map((mode) => ({ window, mode })));
 
-const isOpened = (v: Visitor): boolean => v.state.mode === 'work';
-const aspectOf = (v: Visitor): number => v.state.works[v.front]!.aspect;
-const over = (v: Visitor): Rect | null => overWords(v.state, v.folios, aspectOf(v));
+const pieceOf = (v: Visitor): Piece => v.state.pieces[v.front]!;
+/** What there is to read about an opened painting. */
+const readOf = (v: Visitor): Lengths | undefined => (v.state.mode === 'work' ? pieceOf(v).lengths : undefined);
+const over = (v: Visitor): Rect | null => overWords(v.state, v.folios, pieceOf(v));
 /** Where words may stand: at the bottom of a stacked window, otherwise at the left. */
 const wordsIn = (v: Visitor): Rect => {
   const { frame } = v.state;
-  if (!frame.stacked) return { x: 0, y: 0, w: roomForText(v.state, aspectOf(v)), h: frame.vh };
-  const y = wordsFrom(frame, isOpened(v));
+  if (!frame.stacked) return { x: 0, y: 0, w: roomForText(v.state, pieceOf(v)), h: frame.vh };
+  const y = wordsFrom(frame, readOf(v));
   return { x: 0, y, w: frame.vw, h: frame.vh - y };
 };
 const slots = (v: Visitor): readonly [number, number] => {
   const { frame } = v.state;
-  return [placeOfWords(frame, isOpened(v)), placeOfClose(frame)].map((at) => pageUnder(v.state, v.folios, at).slot) as [number, number];
+  return [placeOfWords(frame, readOf(v)), placeOfClose(frame)].map((at) => pageUnder(v.state, v.folios, at).slot) as [number, number];
 };
 const steps = (values: readonly number[]): readonly number[] => values.filter((x, i) => i === 0 || x !== values[i - 1]);
 
@@ -42,7 +43,7 @@ describe('a painting on its way', () => {
       let passed = 0;
       whileTurning(v, 1, () => {
         const nearest = v.folios.filter((f) => f.depth < -0.01 && f.depth > -1).at(-1);
-        const sheet = nearest && (isOpened(v) ? nearest.picture : nearest.paper);
+        const sheet = nearest && (readOf(v) ? nearest.picture : nearest.paper);
         const covered = over(v);
         if (sheet && overlap(sheet, wordsIn(v))) {
           passed += 1;
@@ -132,7 +133,7 @@ describe('the words', () => {
 
   test('take a colour of the painting as soon as its strokes lie under them, not before', () => {
     const v = new Visitor({ window: [390, 844], mode: 'work' });
-    const words = (): string => pageUnder(v.state, v.folios, placeOfWords(v.state.frame, true)).colours.page;
+    const words = (): string => pageUnder(v.state, v.folios, placeOfWords(v.state.frame, readOf(v))).colours.page;
     const own = words();
     const hex = v.state.works[v.front]!.pigments[0]!.hex;
     v.does((s) => act.paintPage(s, hex));

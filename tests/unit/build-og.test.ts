@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { mirrored } from '../../scripts/lib/og.ts';
+import sharp from 'sharp';
+import { describe, expect, it } from 'vitest';
+import { mirrored, writeOg, type OgSource } from '../../scripts/lib/og.ts';
 import { OG, RULED, ogLayout, scriptAt } from '../../scripts/lib/og-layout.ts';
 import { distanceAt, readWords } from '../../scripts/lib/words.ts';
 import { TUCK } from '../../src/core/name.ts';
@@ -81,6 +84,40 @@ describe('the layout of the picture for shared links', () => {
       });
       expect(lines[0]?.size).toBeCloseTo(lines[1]?.size ?? 0, 6);
       expect(lines[0]?.baseline).toBeCloseTo(lines[1]?.baseline ?? 0, 6);
+    }
+  });
+});
+
+describe('the line under a museum painting', () => {
+  it.each([0.6, 0.89, 1.4, 2.4])('stands in the middle below the frame, with air above and below it, at aspect %f', (aspect) => {
+    const { painting, line } = ogLayout(aspect, 'latin', words);
+    expect(line.left + words.notHers.width / 2).toBeCloseTo(OG.width / 2, -0.4);
+    expect(line.top - (painting.top + painting.height + ruled)).toBeGreaterThan(14);
+    expect(OG.height - (line.top + words.notHers.height)).toBeGreaterThan(14);
+  });
+
+  it('is there only while the painting is not hers, in the ink of the page', async () => {
+    const folder = await mkdtemp(join(tmpdir(), 'og-'));
+    const picture = { data: Buffer.alloc(300 * 420 * 3, 120), width: 300, height: 420 };
+    const whole = { left: 0, top: 0, width: 300, height: 420 };
+    const spot = { u: 0.5, v: 0.5, w: 1, h: 1 };
+    const source: Omit<OgSource, 'hers'> = {
+      picture, shown: whole, aspect: 1.4, script: 'latin', zoom: 2, rects: [whole, whole], letters: [spot, spot],
+      colours: { page: '#ffffff', name: '#00ff00', ink: '#101010' },
+    };
+    const { line } = ogLayout(1.4, 'latin', words);
+    const darkest = async (hers: boolean): Promise<number> => {
+      const file = join(folder, `${hers}.jpg`);
+      await writeOg({ ...source, hers }, words, file);
+      const { data } = await sharp(file).extract({ ...line, width: words.notHers.width, height: words.notHers.height })
+        .greyscale().raw().toBuffer({ resolveWithObject: true });
+      return Math.min(...data);
+    };
+    try {
+      expect(await darkest(false)).toBeLessThan(60);
+      expect(await darkest(true)).toBeGreaterThan(245);
+    } finally {
+      await rm(folder, { recursive: true });
     }
   });
 });

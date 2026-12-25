@@ -1,7 +1,11 @@
-/** Her name as shapes: assets/words.png holds, for every pixel, how far the edge of the nearest letter is. */
+/**
+ * Her name as shapes: assets/words.png holds, for every pixel, how far the edge of the nearest letter is.
+ * And the line that stands under a museum painting in the pictures for shared links.
+ */
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import sharp from 'sharp';
+import type { OutputInfo } from 'sharp';
 
 export type WordId = 'zainab' | 'zahra' | 'zainabUrdu' | 'zahraUrdu';
 
@@ -23,27 +27,40 @@ interface Measures {
   readonly words: Readonly<Record<WordId, Word>>;
 }
 
+/** A line of text in its final size, one byte a pixel: 255 where the ink is. */
+export interface Line {
+  readonly pixels: Uint8Array;
+  readonly width: number;
+  readonly height: number;
+}
+
 export interface WordSheet extends Measures {
   /** One byte a pixel: 128 on an edge, more inside the letters, less outside. */
   readonly pixels: Uint8Array;
   readonly width: number;
+  /** "Museum painting, not her work" */
+  readonly notHers: Line;
 }
 
 const EDGE = 128;
 const STEPS = 127;
 
-export const WORD_FILES = ['words.json', 'words.png'] as const;
+export const WORD_FILES = ['words.json', 'words.png', 'not-hers.png'] as const;
+
+const greyPixels = (file: string): Promise<{ data: Buffer; info: OutputInfo }> =>
+  sharp(file).extractChannel(0).raw().toBuffer({ resolveWithObject: true });
 
 export async function readWords(folder: string): Promise<WordSheet> {
   const measures = JSON.parse(await readFile(join(folder, 'words.json'), 'utf8')) as Measures;
-  const { data, info } = await sharp(join(folder, 'words.png'))
-    .extractChannel(0)
-    .raw()
-    .toBuffer({ resolveWithObject: true });
+  const [{ data, info }, line] = await Promise.all([
+    greyPixels(join(folder, 'words.png')),
+    greyPixels(join(folder, 'not-hers.png')),
+  ]);
   const { w, h } = measures.cell;
   if (info.width !== w * 2 || info.height !== h * 2 || info.channels !== 1)
     throw new Error(`assets/words.png should be ${w * 2} x ${h * 2} in grey. Make it again with scripts/bake-words.mjs.`);
-  return { ...measures, pixels: data, width: info.width };
+  const notHers = { pixels: line.data, width: line.info.width, height: line.info.height };
+  return { ...measures, pixels: data, width: info.width, notHers };
 }
 
 const clamp = (value: number, high: number): number => Math.min(high, Math.max(0, value));

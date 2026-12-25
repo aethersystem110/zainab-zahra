@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { frameOf, openedPicture } from '../../src/core/layout.ts';
 import type { Rect } from '../../src/core/math.ts';
 import { carriedOver, FIT, followView, maxZoom, panBy, zoomAt, zoomedRect, type Bounds, type View } from '../../src/core/zoom.ts';
-import { allFinite, anyStep, ASPECTS, between, seeded } from './core.fixture.ts';
+import { allFinite, anyStep, ASPECTS, between, pieceOf, seeded } from './core.fixture.ts';
 
 const SIZES = [[280, 640], [390, 844], [844, 390], [1024, 768], [1024, 1366], [1440, 900], [2560, 1080], [5120, 2160]] as const;
 const BOUNDS: readonly Bounds[] = SIZES.flatMap(([vw, vh]) =>
   ASPECTS.map((aspect) => {
-    const rect = openedPicture(aspect, frameOf(vw, vh));
+    const rect = openedPicture(pieceOf(aspect), frameOf(vw, vh));
     return { rect, vw, vh, max: maxZoom(3400, rect.w) };
   }),
 );

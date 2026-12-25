@@ -1,6 +1,6 @@
 import type { FolioDraw } from '../core/compose.ts';
 import {
-  deckRoom, framed, lineOf, openedPainting, pictureOn, roomsOf, wordsFrom, type Frame,
+  deckRoom, framed, lineOf, openedPainting, pictureOn, roomsOf, wordsFrom, type Frame, type Piece,
 } from '../core/layout.ts';
 import type { Rect } from '../core/math.ts';
 import type { AppState } from './state.ts';
@@ -14,8 +14,8 @@ export const paintingOf = ({ picture }: FolioDraw, aspect: number, frame: Frame)
   framed(picture, (lineOf(frame) * picture.w) / pictureOn(frame.folio, aspect, frame.head).w);
 
 /** The text ends where the painting begins, beside the deck or beside the opened painting with its ruled lines. */
-export const roomForText = ({ mode, frame }: AppState, aspect: number): number =>
-  mode === 'work' ? Math.min(roomsOf(frame).left, openedPainting(aspect, frame).x) : deckRoom(frame);
+export const roomForText = ({ mode, frame }: AppState, piece: Piece): number =>
+  mode === 'work' ? Math.min(roomsOf(frame).left, openedPainting(piece, frame).x) : deckRoom(frame);
 
 /** The sheet that lies nearest to us while it leaves, comes back or is pulled away by a finger. */
 const passing = ({ open, pulled, works, frame }: AppState, folios: readonly FolioDraw[]): Rect | null => {
@@ -27,15 +27,15 @@ const passing = ({ open, pulled, works, frame }: AppState, folios: readonly Foli
 
 /**
  * The words lie on the page, and a painting on its way passes in front of them: it covers the old ones and uncovers
- * the new ones. This is where it lies on them, or null. aspect: of the painting they tell about.
+ * the new ones. This is where it lies on them, or null. piece: the painting they tell about.
  */
-export const overWords = (state: AppState, folios: readonly FolioDraw[], aspect: number): Rect | null => {
+export const overWords = (state: AppState, folios: readonly FolioDraw[], piece: Piece): Rect | null => {
   const { mode, frame } = state;
   const sheet = passing(state, folios);
   if (!sheet) return null;
-  const room = roomForText(state, aspect);
+  const room = roomForText(state, piece);
   const reaches = frame.stacked
-    ? sheet.y + sheet.h > wordsFrom(frame, mode === 'work')
+    ? sheet.y + sheet.h > wordsFrom(frame, mode === 'work' ? piece.lengths : undefined)
     : sheet.x < room || sheet.x + sheet.w > frame.vw - room;
   return reaches ? sheet : null;
 };

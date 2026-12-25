@@ -1,16 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import {
-  aboutAt, captionRoom, crowdsText, DEPTH, fadeAt, FOLIO, folioAt, frameOf, hasRoom, headroomOf, leavesWindow, NO_INSETS,
+  aboutAt, captionRoom, crowdsText, DEPTH, fadeAt, FOLIO, folioAt, frameOf, hasRoom, headroomOf, leavesWindow, LONGEST, MOST, NO_INSETS,
   openedPainting, openedPicture, paintingAt, pictureOn, roomsOf, stackOf, wayOut, wordsFrom, type AboutPlace, type Frame,
 } from '../../src/core/layout.ts';
 import {
-  allFinite, ASPECTS, failing, FRAMES, freeIn, LAPTOP, liesIn, NOTCHED, overlap, STACKED, TEXTS, WIDE, windowOf,
+  allFinite, ASPECTS, failing, FRAMES, freeIn, LAPTOP, liesIn, LONG, NOTCHED, overlap, pieceOf, SHORT, STACKED, TEXTS, TOLD,
+  WIDE, windowOf,
 } from './core.fixture.ts';
 
 /** On a narrow window the text stands in the last pixels at the bottom. */
 const FOOT = 128;
 
 const everyAspect = (holds: (aspect: number) => boolean): boolean => ASPECTS.every(holds);
+
+/** True where an opened painting, however much there is to read about it, leaves the words their place. */
+const clearOfWords = (f: Frame): boolean =>
+  TOLD.every((lengths) => everyAspect((a) => !crowdsText(openedPicture(pieceOf(a, lengths), f), lengths, f)));
 
 describe('the front folio', () => {
   it('lies in the middle of every window, whole and in its one shape', () => {
@@ -100,37 +105,57 @@ describe('an opened picture', () => {
 
   it('lies inside the window, in its own proportions, and larger than a stamp', () => {
     expect(failing(usable, (f) => everyAspect((a) => {
-      const r = openedPicture(a, f);
+      const r = openedPicture(pieceOf(a), f);
       return liesIn(r, windowOf(f)) && Math.abs(r.h / r.w - a) < 1e-9 && r.w >= 80;
     }))).toEqual([]);
   });
 
   it('leaves room for the text beside it on wide windows', () => {
     const wide = usable.filter((f) => !f.stacked);
-    expect(failing(wide, (f) => everyAspect((a) => openedPicture(a, f).x >= Math.min(250, f.vw * 0.3) - 1e-9 && !crowdsText(openedPicture(a, f), f)))).toEqual([]);
+    expect(failing(wide, (f) => clearOfWords(f) && everyAspect((a) => openedPicture(pieceOf(a), f).x >= Math.min(250, f.vw * 0.3) - 1e-9))).toEqual([]);
   });
 
   it('leaves room for the text below it on phones of a usual height', () => {
     const usual = STACKED.filter((f) => f.vh >= 560);
-    expect(failing(usual, (f) => everyAspect((a) => !crowdsText(openedPicture(a, f), f)))).toEqual([]);
+    expect(failing(usual, clearOfWords)).toEqual([]);
   });
   it('leaves room for the text below it on short phones', () => {
     const short = STACKED.filter((f) => f.vh < 560);
-    expect(failing(short, (f) => everyAspect((a) => !crowdsText(openedPicture(a, f), f)))).toEqual([]);
+    expect(failing(short, clearOfWords)).toEqual([]);
   });
+
+  it('is the larger on a phone, the less there is to read below it', () => {
+    for (const [vw, vh] of [[390, 844], [360, 640], [430, 932]] as const) {
+      // a tall one, which the sides of the window do not hold back
+      const [little, today, much] = TOLD.map((lengths) => openedPicture(pieceOf(2.3, lengths), frameOf(vw, vh)).h) as [number, number, number];
+      expect(little).toBeGreaterThan(today * 1.2);
+      expect(today).toBeGreaterThan(much);
+      expect(much).toBeGreaterThan(vh * 0.25);
+    }
+  });
+
+  it('is as large as ever beside the words of a wide window', () => {
+    for (const f of WIDE) expect(openedPicture(pieceOf(1.25, LONG), f)).toEqual(openedPicture(pieceOf(1.25, SHORT), f));
+  });
+
+  it('keeps its place when a text has no end', () => {
+    const endless = { ...LONG, title: 100 * MOST.title, note: 100 * MOST.note };
+    for (const f of STACKED) expect(openedPicture(pieceOf(1.25, endless), f)).toEqual(openedPicture(pieceOf(1.25, LONG), f));
+  });
+
   it('can be seen in a small window that is about as wide as it is high', () => {
     const square = [frameOf(390, 480), ...WIDE.filter(tooSmall)];
-    expect(failing(square, (f) => everyAspect((a) => openedPicture(a, f).w >= 80))).toEqual([]);
+    expect(failing(square, (f) => everyAspect((a) => openedPicture(pieceOf(a), f).w >= 80))).toEqual([]);
   });
 
   it('shows all its ruled lines', () => {
-    expect(failing(usable, (f) => everyAspect((a) => liesIn(openedPainting(a, f), windowOf(f))))).toEqual([]);
+    expect(failing(usable, (f) => everyAspect((a) => liesIn(openedPainting(pieceOf(a), f), windowOf(f))))).toEqual([]);
   });
 
   it('has grown together with its ruled lines', () => {
     for (const f of usable) {
       for (const aspect of ASPECTS) {
-        const [small, picture, large] = [paintingAt(f, aspect), openedPicture(aspect, f), openedPainting(aspect, f)];
+        const [small, picture, large] = [paintingAt(f, aspect), openedPicture(pieceOf(aspect), f), openedPainting(pieceOf(aspect), f)];
         expect(liesIn(picture, large)).toBe(true);
         expect((large.w - picture.w) / picture.w).toBeCloseTo(small.w / pictureOn(f.folio, aspect, f.head).w - 1, 9);
       }
@@ -138,7 +163,7 @@ describe('an opened picture', () => {
   });
 
   it('crowds the text once it fills the window', () => {
-    for (const f of FRAMES) expect(crowdsText(windowOf(f), f)).toBe(true);
+    for (const f of FRAMES) expect(crowdsText(windowOf(f), LONGEST, f)).toBe(true);
   });
 });
 
@@ -184,19 +209,19 @@ describe('a window that the camera or a bar covers in part', () => {
     const upright = NOTCHED.filter((f) => f.stacked);
     expect(failing(upright, (f) => everyAspect((a) => {
       const words = f.vh - f.safe.bottom - FOOT;
-      return wordsFrom(f, false) <= words && stackOf(f).lower.y + stackOf(f).lower.h <= words + 0.001 && paintingAt(f, a).y > f.safe.top;
+      return wordsFrom(f) <= words && stackOf(f).lower.y + stackOf(f).lower.h <= words + 0.001 && paintingAt(f, a).y > f.safe.top;
     }))).toEqual([]);
   });
 
   it('keeps an opened painting with its ruled lines free, and clear of the words', () => {
     expect(failing(NOTCHED, (f) => everyAspect((a) =>
-      liesIn(openedPainting(a, f), freeIn(f)) && !crowdsText(openedPicture(a, f), f)))).toEqual([]);
+      liesIn(openedPainting(pieceOf(a), f), freeIn(f)) && !crowdsText(openedPicture(pieceOf(a), f), LONGEST, f)))).toEqual([]);
   });
 
   it('leaves the words beside an opened painting as much room as without a camera, or nearly', () => {
     for (const f of NOTCHED.filter((g) => !g.stacked)) {
-      const bare = openedPicture(1.25, frameOf(f.vw, f.vh));
-      expect(openedPicture(1.25, f).x - f.safe.left).toBeGreaterThan(bare.x * 0.8 - 1);
+      const bare = openedPicture(pieceOf(1.25), frameOf(f.vw, f.vh));
+      expect(openedPicture(pieceOf(1.25), f).x - f.safe.left).toBeGreaterThan(bare.x * 0.8 - 1);
     }
   });
 
@@ -229,7 +254,7 @@ describe('text that someone reads larger than usual', () => {
     for (const [vw, vh] of [[390, 844], [820, 1180], [1180, 820], [844, 390]] as const) {
       const [usual, large] = [frameOf(vw, vh), larger(vw, vh, 1.3)];
       if (usual.stacked) {
-        for (const opened of [false, true]) expect(wordsFrom(large, opened)).toBeLessThan(wordsFrom(usual, opened));
+        for (const opened of [undefined, ...TOLD]) expect(wordsFrom(large, opened)).toBeLessThan(wordsFrom(usual, opened));
       } else {
         expect(captionRoom(large)).toBeGreaterThan(captionRoom(usual));
         expect(roomsOf(large).left).toBeGreaterThan(roomsOf(usual).left);
@@ -239,10 +264,10 @@ describe('text that someone reads larger than usual', () => {
 
   it('leaves the paintings clear of it, and large enough to look at', () => {
     expect(failing(roomy, (f) => everyAspect((a) => {
-      const picture = openedPicture(a, f);
-      return liesIn(openedPainting(a, f), windowOf(f)) && !crowdsText(picture, f) && Math.max(picture.w / f.vw, picture.h / f.vh) >= 0.2;
+      const picture = openedPicture(pieceOf(a), f);
+      return liesIn(openedPainting(pieceOf(a), f), windowOf(f)) && !crowdsText(picture, LONGEST, f) && Math.max(picture.w / f.vw, picture.h / f.vh) >= 0.2;
     }))).toEqual([]);
-    expect(failing(roomy.filter((f) => f.stacked), (f) => stackOf(f).lower.y + stackOf(f).lower.h <= wordsFrom(f, false) + 0.001)).toEqual([]);
+    expect(failing(roomy.filter((f) => f.stacked), (f) => stackOf(f).lower.y + stackOf(f).lower.h <= wordsFrom(f) + 0.001)).toEqual([]);
   });
 
   it('has room beside the paintings on a phone up to half as large again, and on a computer up to twice as large', () => {

@@ -103,12 +103,12 @@ test('the keyboard goes back to Life size when the bank card is put away', async
   await expect(page.getByRole('button', { name: 'Life size' })).toBeFocused();
 });
 
-test('whoever listens is told that a painting is a stand-in, and hears only of the paintings of the choice', async ({ page }) => {
+test('whoever listens is told that a painting is not hers, and hears only of the paintings of the choice', async ({ page }) => {
   await open(page);
   const items = page.locator('.works').getByRole('listitem');
   const all = await items.count();
   await notch(page);
-  await expect(page.locator('#ui [aria-live]')).toContainText(/^Two golden maces\. A stand-in from the /);
+  await expect(page.locator('#ui [aria-live]')).toContainText(/^Two golden maces\. Not her work\. /);
   await expect(page.locator('#ui [aria-live]')).toContainText('cross on a red ground');
   await expect(page.locator('#ui [aria-live]')).not.toContainText('Gum tempera');
   await press(page, 'Enter');

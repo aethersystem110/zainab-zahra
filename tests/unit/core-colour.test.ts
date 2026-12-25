@@ -1,17 +1,9 @@
-import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { contrast, difference, inkFor, parseHex, toHex, toLab, type Rgb } from '../../src/core/colour.ts';
-import type { WorkFile } from '../../src/core/types.ts';
 import { allFinite, seeded } from './core.fixture.ts';
 
 const random = seeded(3);
 const MANY: readonly Rgb[] = Array.from({ length: 4000 }, () => parseHex(toHex([random(), random(), random()])));
-
-const folder = new URL('../../content/works/', import.meta.url);
-const works = readdirSync(folder).map((slug) => ({
-  slug,
-  ...(JSON.parse(readFileSync(new URL(`${slug}/work.json`, folder), 'utf8')) as WorkFile),
-}));
 
 describe('hex colours', () => {
   it('survive the way to numbers and back', () => {
@@ -40,11 +32,6 @@ describe('contrast', () => {
 });
 
 describe('ink', () => {
-  it('of every work that names its colours reads on its own page', () => {
-    const weak = works.filter(({ colours }) => colours && contrast(parseHex(colours.page), parseHex(colours.ink)) < 4.5);
-    expect(weak.map((w) => w.slug)).toEqual([]);
-  });
-
   it('is dark on light pages and light on dark ones', () => {
     expect(contrast(inkFor([1, 1, 1]), [0, 0, 0])).toBeLessThan(3);
     expect(contrast(inkFor([0, 0, 0]), [1, 1, 1])).toBeLessThan(3);

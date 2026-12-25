@@ -41,13 +41,14 @@ describe('the head of the first page', () => {
 
   it('has her name in both scripts as its title, and the description', () => {
     expect(html).toContain('<title>Zainab Zahra زینب زہرا</title>');
-    expect(meta(html, 'description')?.startsWith(site.description)).toBe(true);
+    expect(meta(html, 'description')?.endsWith(site.description)).toBe(true);
   });
 
-  it.each(['index.html', 'about/index.html'])('says in the preview of %s that the paintings are not hers yet', (file) => {
+  // a chat shows only the first 80 characters or so
+  it.each(['index.html', 'about/index.html'])('begins the preview of %s with the museum paintings, while there are any', (file) => {
     const described = (works: PageData['works']) => meta(head(file, { works }), 'og:description');
-    expect(described([standIn, detail])).toMatch(/\. For now, museum paintings stand in for hers\.$/);
-    expect(described([standIn, hers])).toMatch(/\. Some of the paintings are museum works that stand in for hers\.$/);
+    expect(described([standIn, detail])).toMatch(/^Museum paintings hold the place until her own are photographed\. [A-Z]/);
+    expect(described([standIn, hers])).toMatch(/^Some of the paintings are not hers and belong to museums\. [A-Z]/);
     expect(described([hers])).not.toMatch(/museum|stand/);
   });
 
@@ -76,11 +77,12 @@ describe('the head of the first page', () => {
 describe('the head of a work page', () => {
   it('never lets a museum painting pass for hers', () => {
     const html = head('work/tiger-hunt/index.html');
-    expect(meta(html, 'og:title')).toBe('Tiger hunt of Ram Singh II');
-    expect(meta(html, 'og:description')).toMatch(
-      /^A museum painting that stands in on Zainab Zahra’s site\. It is not her work\./,
+    // some chat apps show only the title, and the painting in the preview stands between the words of her name
+    expect(meta(html, 'og:title')).toBe('Tiger hunt of Ram Singh II, a museum painting on Zainab Zahra’s site');
+    expect(meta(html, 'og:description')).toBe(
+      'Not her work. Cleveland Museum of Art, 1991.168. ' +
+      'Kota, India, about 1830 to 1840. 310 by 254 mm. Opaque watercolour, ink and gold on paper.',
     );
-    expect(meta(html, 'og:description')).toContain('the Cleveland Museum of Art, 1991.168');
     expect(html).not.toMatch(/<title>[^<]*by Zainab Zahra/);
   });
 

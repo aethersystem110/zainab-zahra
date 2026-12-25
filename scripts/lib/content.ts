@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import type { Dirent } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import sharp from 'sharp';
 import type { Site, WorkFile } from '../../src/core/types.ts';
 import type { WorkSource } from './pictures.ts';
@@ -10,6 +10,7 @@ import { inTurns } from './pool.ts';
 import { about, isMissing, messageOf, whyUnreadable } from './problems.ts';
 import type { Problem } from './problems.ts';
 import { isSlug, siteErrors, workErrors, workWarnings } from './rules.ts';
+import { slipIn } from './slips.ts';
 import { shownRect } from './windows.ts';
 import type { Size } from './windows.ts';
 
@@ -43,14 +44,15 @@ async function reading<Value>(file: string, use: (bytes: Buffer) => Promise<Read
 }
 
 /** The parser may quote a piece of the file, line breaks included, and say once more that this is not JSON. */
-const slipIn = (error: unknown): string => messageOf(error).replace(/ is not valid JSON$/, '').replace(/\s+/g, ' ');
+const inOneLine = (error: unknown): string => messageOf(error).replace(/ is not valid JSON$/, '').replace(/\s+/g, ' ');
 
 async function parse(bytes: Buffer): Promise<Reading<unknown>> {
+  // Some Windows editors put an invisible mark at the start, which JSON does not allow.
+  const json = bytes.toString('utf8').replace(/^\uFEFF/, '');
   try {
-    // Some Windows editors put an invisible mark at the start, which JSON does not allow.
-    return { value: JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/, '')) as unknown, hash: hash(bytes) };
+    return { value: JSON.parse(json) as unknown, hash: hash(bytes) };
   } catch (error) {
-    return { problem: `This is not valid JSON. ${slipIn(error)}.` };
+    return { problem: slipIn(json) ?? `This is not valid JSON. ${inOneLine(error)}.` };
   }
 }
 
@@ -104,9 +106,10 @@ async function measure(bytes: Buffer): Promise<Reading<Size>> {
   }
 }
 
-async function readPainting(file: string, files: readonly string[]): Promise<Reading<Size>> {
-  if (files.includes('painting.jpg')) return reading(file, measure);
-  return { problem: `The painting is missing. The folder holds ${files.length > 0 ? files.join(', ') : 'nothing'}.` };
+/** When a file is missing, what is there instead may show why: Windows hides the end of work.json.txt. */
+async function readOneOf<Value>(files: readonly string[], file: string, use: (bytes: Buffer) => Promise<Reading<Value>>): Promise<Reading<Value>> {
+  if (files.includes(basename(file))) return reading(file, use);
+  return { problem: `The file is missing. The folder holds ${files.length > 0 ? files.join(', ') : 'nothing'}.` };
 }
 
 const longest = ({ width, height }: Size): number => Math.max(width, height);
@@ -133,7 +136,7 @@ async function readWork(folder: string, slug: string, position: number): Promise
   const files = (await entriesIn(folder))?.map(({ name }) => name);
   if (!files) return { works: [], problems: about('error', folder, 'There is no such folder, but "order" in site.json names it.') };
   const [json, painting] = [join(folder, 'work.json'), join(folder, 'painting.jpg')];
-  const [facts, size] = await Promise.all([reading(json, parse), readPainting(painting, files)]);
+  const [facts, size] = await Promise.all([readOneOf(files, json, parse), readOneOf(files, painting, measure)]);
   const errors = [
     ...about('error', json, ...('problem' in facts ? [facts.problem] : workErrors(facts.value))),
     ...about('error', painting, ...('problem' in size ? [size.problem] : paintingErrors(size.value))),

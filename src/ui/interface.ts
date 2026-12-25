@@ -1,5 +1,5 @@
 import { spokenText } from '../../plugins/facts.ts';
-import { frontWork, workInFront } from '../app/actions.ts';
+import { frontWork, pieceInFront, workInFront } from '../app/actions.ts';
 import { aboutOf, cornerOf, lifeRectOf, pageUnder, type PageUnder } from '../app/scene.ts';
 import { filtersFor, type AppState, type Filter } from '../app/state.ts';
 import { frontFolio, overWords, paintingOf } from '../app/words.ts';
@@ -54,7 +54,7 @@ export const createInterface = (
   const menu = createMenu(filtersFor(works), pathOf({ view: 'about' }, base), events.onFilter);
   const palette = createPalette(events);
   const tools = createTools(events);
-  const about = createAbout(site, events.onClose);
+  const about = createAbout(site, works, events.onClose);
   const card = createBankCard(events.onPixelsPerMm);
   const close = button('Close', { class: 'close' });
   // her name is painted; this lies on top of it while it stands small in the corner
@@ -171,11 +171,12 @@ export const createInterface = (
   };
 
   const show = (state: AppState, folios: readonly FolioDraw[]): void => {
-    const under = pageUnder(state, folios, placeOfWords(state.frame, state.mode === 'work'));
-    const work = works[workAt(state.sequence, under.slot)]!;
-    markMode(state, folios, work);
+    const read = state.mode === 'work' ? pieceInFront(state).lengths : undefined;
+    const under = pageUnder(state, folios, placeOfWords(state.frame, read));
+    const piece = state.pieces[workAt(state.sequence, under.slot)]!;
+    markMode(state, folios, piece);
     markColours(under.colours);
-    coverWords(host, state.frame, overWords(state, folios, work.aspect));
+    coverWords(host, state.frame, overWords(state, folios, piece));
     // the strokes reach the top of the window at another moment than the bottom
     setStyle(close, '--ink', pageUnder(state, folios, placeOfClose(state.frame)).colours.ink);
     showWork(state, under);

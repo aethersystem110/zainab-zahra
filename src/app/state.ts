@@ -1,6 +1,7 @@
+import { lengthsOf } from '../../plugins/facts.ts';
 import { deckAt, type Deck } from '../core/deck.ts';
 import { groundAt, type Ground } from '../core/ground.ts';
-import type { Frame } from '../core/layout.ts';
+import type { Frame, Piece } from '../core/layout.ts';
 import type { Spring } from '../core/math.ts';
 import { sequenceOf, type Sequence } from '../core/sequence.ts';
 import type { Rgb } from '../core/colour.ts';
@@ -48,6 +49,8 @@ export const NO_WAY: Way = { x: 0, y: 0 };
 
 export interface AppState {
   readonly works: readonly Work[];
+  /** The same works, as far as the layout has to know them. */
+  readonly pieces: readonly Piece[];
   readonly frame: Frame;
   /** True when the visitor asked their device for less motion. */
   readonly calm: boolean;
@@ -132,6 +135,7 @@ export interface Start {
 
 export const startState = ({ works, frame, calm, mode, work, pixelsPerMm }: Start): AppState => ({
   works,
+  pieces: works.map((w) => ({ aspect: w.aspect, lengths: lengthsOf(w) })),
   frame,
   calm,
   mode,

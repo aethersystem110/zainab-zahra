@@ -58,7 +58,7 @@ it('ends with 1, says what to fix in which file and writes nothing', async () =>
   expect(errors).toMatch(/site\.json\n {4}"url" must be a web address that starts with https/);
   expect(errors).toMatch(/one\/work\.json\n {4}"title" is missing/);
   expect(errors.match(/one\/work\.json/g), 'every file is named once').toHaveLength(1);
-  expect(errors).toMatch(/one\/painting\.jpg\n {4}The painting is missing\. The folder holds work\.json/);
+  expect(errors).toMatch(/one\/painting\.jpg\n {4}The file is missing\. The folder holds work\.json/);
   await expect(stat(out)).rejects.toThrow('ENOENT');
 });
 

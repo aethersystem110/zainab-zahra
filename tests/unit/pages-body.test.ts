@@ -64,12 +64,12 @@ describe('the first page', () => {
 
   it('says where a stand-in comes from', () => {
     expect(html).toContain(
-      'A <span class="whole">stand-in</span> from the <a href="https://clevelandart.org/art/1991.168">Cleveland Museum of Art, 1991.168</a>.',
+      'Not her work. <a href="https://clevelandart.org/art/1991.168">Cleveland Museum of Art, 1991.168</a>.',
     );
   });
 
-  it('keeps a size together when the line ends', () => {
-    expect(html).toContain('310\u00a0by\u00a0254\u00a0mm. Opaque watercolour');
+  it('keeps a size and a date together when the line ends', () => {
+    expect(html).toContain('Kota, India, about\u00a01830 to 1840. 310\u00a0by\u00a0254\u00a0mm. Opaque watercolour');
   });
 
   it('writes signs from the data as text', () => {
@@ -117,6 +117,11 @@ describe('the page of a work', () => {
 });
 
 describe('the page about her', () => {
+  it('says whose the paintings are', () => {
+    expect(body('about/index.html')).toContain('<p>The paintings marked “Not her work” belong to the Cleveland Museum of Art and the ');
+    expect(body('about/index.html', { works: [hers] })).not.toContain('Not her work');
+  });
+
   it('starts with the text and still holds every work', () => {
     const html = body('about/index.html');
     expect(html.indexOf('id="about"')).toBeLessThan(html.indexOf('class="works"'));

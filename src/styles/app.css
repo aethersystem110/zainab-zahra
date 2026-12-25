@@ -134,6 +134,7 @@ html:not(.live) :is(#stage, #ui), .live #stage[hidden] { display: none; }
 
 #ui .caption p { text-wrap: pretty; }
 #ui .caption .stand-in { text-wrap: balance; }
+#ui .brief { display: none; }
 /* a little higher than its line, for fingers */
 #ui .stand-in a { padding-block: 0.5em 0.2em; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
 #ui .stand-in a:hover { text-decoration-thickness: 2px; }
@@ -439,6 +440,7 @@ html:not(.live) :is(#stage, #ui), .live #stage[hidden] { display: none; }
   }
   &.live:not([data-crowded]) #ui .scale { display: none; }
   &.live[data-low] #ui :is(.origin, .closer) { display: none; }
+  &.live[data-low] #ui .brief { display: inline; }
 }
 
 @media (prefers-reduced-motion: reduce) {

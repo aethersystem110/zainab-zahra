@@ -1,4 +1,5 @@
 /** What content/site.json and content/works/<slug>/work.json have to look like. */
+import { MOST } from '../../src/core/layout.ts';
 import type { Box, Colours, LetterSpots, Pigment, Point, Site, StandIn, WorkFile } from '../../src/core/types.ts';
 import { both, colour, folderAddress, listOf, matching, numberFrom, oneOf, orNull, record, text, webAddress, yesOrNo } from './checks.ts';
 import type { Check } from './checks.ts';
@@ -113,6 +114,13 @@ function sizeWarnings({ size }: WorkFile, picture: Size): readonly string[] {
   ];
 }
 
+const longWords = (work: WorkFile): readonly string[] =>
+  (['title', 'note'] as const).flatMap((field) => {
+    const { length } = work[field] ?? '';
+    const most = MOST[field];
+    return length > most ? [`"${field}" has ${length} characters. On a phone more than ${most} run into the painting.`] : [];
+  });
+
 /** Things that can be used but are probably not meant. `picture` is the size of the shown part. */
 export function workWarnings(work: WorkFile, picture: Size): readonly string[] {
   const { crop: shown = [0, 0, 1, 1], letters, pigments = [] } = work;
@@ -120,6 +128,7 @@ export function workWarnings(work: WorkFile, picture: Size): readonly string[] {
   return [
     ...sides.map((side) => `"letters ${side}" lies outside "crop", so that word shows a part nobody sees in the painting.`),
     ...sizeWarnings(work, picture),
+    ...longWords(work),
     ...twice(pigments.map(({ name }) => name)).map((name) => `"pigments" has "${name}" more than once.`),
   ];
 }

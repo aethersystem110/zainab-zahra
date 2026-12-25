@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { siteErrors, workErrors, workWarnings } from '../../scripts/lib/rules.ts';
 import type { Site, WorkFile } from '../../src/core/types.ts';
@@ -178,6 +180,14 @@ describe('the smaller fields', () => {
   });
 });
 
+it('takes the example in the README as it stands', async () => {
+  const readme = await readFile(join(import.meta.dirname, '../../README.md'), 'utf8');
+  const [, example = ''] = /```json\n(.*?)```/s.exec(readme) ?? [];
+  const work = JSON.parse(example) as WorkFile;
+  expect(workErrors(work)).toEqual([]);
+  expect(workWarnings(work, work.size!)).toEqual([]);
+});
+
 describe('warnings about a work', () => {
   const picture = { width: 1200, height: 2000 };
 
@@ -193,6 +203,15 @@ describe('warnings about a work', () => {
   it('notices millimetres that do not fit the shape of the picture', () => {
     expect(workWarnings({ ...FULL, size: { width: 200, height: 120 } }, picture)).toEqual([
       expect.stringContaining('"size"'),
+    ]);
+  });
+
+  it('notices words that take more room than a phone has beside a painting', () => {
+    const work = { ...FULL, size: { width: 120, height: 200 } };
+    expect(workWarnings({ ...work, title: 'a'.repeat(80), note: 'b'.repeat(240) }, picture)).toEqual([]);
+    expect(workWarnings({ ...work, title: 'a'.repeat(81), note: 'b'.repeat(300) }, picture)).toEqual([
+      '"title" has 81 characters. On a phone more than 80 run into the painting.',
+      '"note" has 300 characters. On a phone more than 240 run into the painting.',
     ]);
   });
 

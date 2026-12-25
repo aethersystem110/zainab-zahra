@@ -8,45 +8,40 @@ import { absolute, local } from './picture.ts';
 const FONTS = ['fonts/savate.woff2', 'fonts/anek-latin.woff2'];
 const KINDS = { miniature: 'A miniature', abstract: 'An abstract' } as const;
 
+/** For the browser's tab, for search results and for link previews. */
 interface Words {
-  /** For the browser's tab and for search results. */
   readonly title: string;
-  /** For link previews. */
-  readonly shared: string;
   readonly description: string;
 }
 
 /** A museum painting must never pass for one of hers, not even in a link preview. */
 const workWords = (work: Work, name: string): Words => {
-  const title = titleOf(work, name);
   const origin = standInSentence(work);
-  if (!origin) return { title, shared: title, description: `${KINDS[work.kind]} by ${name}. ${factsLine(work)}` };
-  return {
-    title,
-    shared: work.title,
-    description: `A museum painting that stands in on ${name}’s site. It is not her work. ${factsLine(work)} ${plain(origin)}`,
-  };
+  const whose = origin ? plain(origin) : `${KINDS[work.kind]} by ${name}.`;
+  return { title: titleOf(work, name), description: `${whose} ${factsLine(work)}` };
 };
 
-/** The preview of the whole site shows a painting beside her name, so it says when that is not hers either. */
+/**
+ * The preview of the whole site shows a painting beside her name, so it says when that is not hers either. It says
+ * so first, because a chat cuts the text after 80 characters or so.
+ */
 const withStandIns = (text: string, works: readonly Work[]): string => {
   const standIns = works.filter((work) => work.standIn).length;
   if (standIns === 0) return text;
-  if (standIns === works.length) return `${text} For now, museum paintings stand in for hers.`;
-  return `${text} Some of the paintings are museum works that stand in for hers.`;
+  if (standIns === works.length) return `Museum paintings hold the place until her own are photographed. ${text}`;
+  return `Some of the paintings are not hers and belong to museums. ${text}`;
 };
 
 const wordsOf = (page: Page, { site, works }: PageData): Words => {
-  const same = (title: string, description: string): Words => ({ title, shared: title, description });
   switch (page.route) {
     case 'deck':
-      return same(`${site.name} ${site.nameUrdu}`, withStandIns(site.description, works));
+      return { title: `${site.name} ${site.nameUrdu}`, description: withStandIns(site.description, works) };
     case 'work':
       return workWords(page.work, site.name);
     case 'about':
-      return same(`About ${site.name}`, withStandIns(site.about[0] ?? site.description, works));
+      return { title: `About ${site.name}`, description: withStandIns(site.about[0] ?? site.description, works) };
     case 'missing':
-      return same(`Page not found, ${site.name}`, 'There is no page at this address.');
+      return { title: `Page not found, ${site.name}`, description: 'There is no page at this address.' };
   }
 };
 
@@ -60,14 +55,14 @@ const previewTags = (page: Page, { site }: PageData, words: Words): readonly str
     property('og:type', 'website'),
     property('og:site_name', site.name),
     property('og:url', absolute(site.url, page.path)),
-    property('og:title', words.shared),
+    property('og:title', words.title),
     property('og:description', words.description),
     property('og:image', picture),
     property('og:image:width', '1200'),
     property('og:image:height', '630'),
     property('og:image:alt', alt),
     named('twitter:card', 'summary_large_image'),
-    named('twitter:title', words.shared),
+    named('twitter:title', words.title),
     named('twitter:description', words.description),
     named('twitter:image', picture),
     named('twitter:image:alt', alt),

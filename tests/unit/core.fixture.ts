@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 import type { Pose } from '../../src/core/compose.ts';
 import { deckAt, deckIsStill, follow, tickDeck, type Deck } from '../../src/core/deck.ts';
 import { groundAt } from '../../src/core/ground.ts';
-import { aboutAt, frameOf, NO_INSETS, paintingAt, type Frame, type Insets } from '../../src/core/layout.ts';
+import {
+  aboutAt, frameOf, LONGEST, MOST, NO_INSETS, paintingAt, type Frame, type Insets, type Lengths, type Piece,
+} from '../../src/core/layout.ts';
 import type { Rect } from '../../src/core/math.ts';
 import { placeWords, type WordId, type WordSheet } from '../../src/core/name.ts';
 import { sequenceOf } from '../../src/core/sequence.ts';
@@ -50,6 +52,12 @@ export const freeIn = ({ vw, vh, safe }: Frame): Rect => ({
 export const ASPECTS = [0.45, 0.7, 1, 1.25, 1.6, 2.3] as const;
 export const SCRIPTS: readonly Script[] = ['latin', 'urdu'];
 
+/** How much there may be to read about a painting: next to nothing, today's longest texts, the most she may write. */
+export const SHORT: Lengths = { title: 8, facts: [5, 14], note: 0, whose: 0, brief: 0 };
+export const LONG: Lengths = { title: MOST.title, facts: [40, 90], note: MOST.note, whose: 0, brief: 0 };
+export const TOLD: readonly Lengths[] = [SHORT, LONGEST, LONG];
+export const pieceOf = (aspect: number, lengths: Lengths = LONGEST): Piece => ({ aspect, lengths });
+
 export const nameOf = (f: Frame): string => `${f.vw} x ${f.vh}`;
 /** The windows, by name, for which something does not hold. */
 export const failing = (frames: readonly Frame[], holds: (f: Frame) => boolean): readonly string[] =>
@@ -96,7 +104,7 @@ export const poseWith = (change: Partial<Pose> = {}): Pose => ({
   deck: deckAt(0),
   ground: groundAt(Math.round(change.deck?.pos.x ?? 0)),
   sequence: sequenceOf(upTo(14)),
-  aspects: Array.from({ length: 40 }, (_, i) => ASPECTS[i % ASPECTS.length]!),
+  pieces: Array.from({ length: 40 }, (_, i) => pieceOf(ASPECTS[i % ASPECTS.length]!, TOLD[i % TOLD.length])),
   open: 0,
   turned: 0,
   turnedSlot: Math.round(change.deck?.pos.x ?? 0),

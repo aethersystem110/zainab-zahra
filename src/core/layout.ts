@@ -52,11 +52,33 @@ type Sized = Pick<Frame, 'vw' | 'vh' | 'safe' | 'text'>;
 /** Free space at the edges of the window, --edge in app.css. */
 export const edgeOf = (vw: number): number => clamp(vw * 0.025, 18, 44);
 
-/** Characters in the longest title, and in the longest facts: what it is and where it is from, how large it is, whose it is. */
-const TITLE = 44;
-const FACTS = [145, 60, 55] as const;
+/** How much there is to read about a painting, in characters. */
+export interface Lengths {
+  readonly title: number;
+  /** The paragraphs below it: what it is and where it is from, then how large it is and what it is made of. */
+  readonly facts: readonly number[];
+  /** What she says about it, which stands a little apart. 0 when she says nothing. */
+  readonly note: number;
+  /** Whose it is. 0 when it is hers. */
+  readonly whose: number;
+  /** The same in a low window, where there is room for nothing else but the title. */
+  readonly brief: number;
+}
+
+/** What the layout has to know about a painting. */
+export interface Piece {
+  /** Height / width. */
+  readonly aspect: number;
+  readonly lengths: Lengths;
+}
+
+/** The longest words there are today, for what all paintings share: the deck, and whether a window is large enough. */
+export const LONGEST: Lengths = { title: 49, facts: [145, 60], note: 0, whose: 59, brief: 73 };
+/** Longer words do not get more room, or nothing would be left to the painting. The build tells her so. */
+export const MOST = { title: 80, note: 240 } as const;
+
 /** The width of an average letter of the text and of a title, in type sizes. */
-const [LETTER, CAPITAL] = [0.46, 0.5] as const;
+const [LETTER, CAPITAL] = [0.46, 0.47] as const;
 
 /** How many lines texts of so many characters take in a column. All sizes in pixels. */
 const linesIn = (width: number, letter: number, lengths: readonly number[]): number =>
@@ -65,29 +87,36 @@ const linesIn = (width: number, letter: number, lengths: readonly number[]): num
 /** Size of the text in a stacked window, the same as in app.css. */
 const typeOf = ({ vw, text }: Sized): number => clamp(8.8 + 0.0145 * vw, 14, 20) * text;
 
+/** The height of a title of so many characters in a stacked window, in type sizes. */
+const titleLines = (width: number, em: number, length: number): number =>
+  1.56 * linesIn(width, 1.5 * CAPITAL * em, [length]);
+
 /** What the title, the line below it and the menu need at the bottom of a stacked window. */
 const footOf = (size: Sized): number => {
   const { vw, safe } = size;
   const em = typeOf(size);
   const width = vw - 2 * edgeOf(vw);
-  const lines = 1.56 * linesIn(width, 1.5 * CAPITAL * em, [TITLE]) + 1.38 * linesIn(width, LETTER * em, FACTS.slice(2));
+  const lines = titleLines(width, em, LONGEST.title) + 1.38 * linesIn(width, LETTER * em, [LONGEST.whose]);
   return Math.max(128, 7.4 * em, (3.43 + lines) * em) + safe.bottom;
 };
 
-/** The same with an opened painting: dabs, title, the facts and the buttons. A low window shows only the last fact. */
-const openedFootOf = (frame: Frame): number => {
+/** The same below an opened painting: dabs, everything there is to read about it, the buttons. */
+const openedFootOf = (frame: Frame, { title, facts, note, whose, brief }: Lengths): number => {
   const { vw, low, safe, text } = frame;
   const em = typeOf(frame);
-  const lines = linesIn(vw - 2 * edgeOf(vw), LETTER * em, FACTS.slice(low ? 2 : 0));
-  // without the long facts there is nothing to spare for a title in two lines
-  return 54 * text + em * (5.3 + 1.38 * lines + (low ? 1.56 : 0)) + safe.bottom;
+  const width = vw - 2 * edgeOf(vw);
+  const told = low ? [brief] : [...facts, Math.min(note, MOST.note), whose];
+  const apart = note > 0 && !low ? 1.2 : 0;
+  const lines = titleLines(width, em, Math.min(title, MOST.title)) + 1.38 * linesIn(width, LETTER * em, told) + apart;
+  return 54 * text + em * (3.5 + lines) + safe.bottom;
 };
 
-/** From here down a stacked window belongs to the words. */
-export const wordsFrom = (frame: Frame, opened: boolean): number => frame.vh - (opened ? openedFootOf(frame) : footOf(frame));
+/** From here down a stacked window belongs to the words: those of the deck, or of an opened painting. */
+export const wordsFrom = (frame: Frame, opened?: Lengths): number =>
+  frame.vh - (opened ? openedFootOf(frame, opened) : footOf(frame));
 
 /** The middle of the words at the bottom left, or in a stacked window of all words at the bottom. */
-export const placeOfWords = (frame: Frame, opened: boolean): Pick<Rect, 'x' | 'y'> => {
+export const placeOfWords = (frame: Frame, opened?: Lengths): Pick<Rect, 'x' | 'y'> => {
   const { vw, vh, stacked, safe } = frame;
   return stacked ? { x: vw / 2, y: (wordsFrom(frame, opened) + vh) / 2 } : { x: safe.left + edgeOf(vw) + 110, y: vh - 60 };
 };
@@ -221,20 +250,20 @@ export const roomsOf = ({ vw, stacked, low, safe, text }: Frame): { readonly lef
 const lineShare = (aspect: number, frame: Frame): number => lineOf(frame) / pictureOn(frame.folio, aspect, frame.head).w;
 
 /** True when an enlarged picture has grown into the place of the text. */
-export const crowdsText = (picture: Rect, frame: Frame): boolean => {
-  if (frame.stacked) return picture.y + picture.h > wordsFrom(frame, true) + 4 || picture.y < 8 + frame.safe.top;
+export const crowdsText = (picture: Rect, lengths: Lengths, frame: Frame): boolean => {
+  if (frame.stacked) return picture.y + picture.h > wordsFrom(frame, lengths) + 4 || picture.y < 8 + frame.safe.top;
   const { left, right } = roomsOf(frame);
   return picture.x < left * 0.93 || frame.vw - picture.x - picture.w < right * 0.93;
 };
 
 /** The opened picture before anyone zooms: as large as the window allows beside its text. */
-export const openedPicture = (aspect: number, frame: Frame): Rect => {
+export const openedPicture = ({ aspect, lengths }: Piece, frame: Frame): Rect => {
   const { vw, vh, stacked, safe, text } = frame;
   const { left, right } = roomsOf(frame);
   // the button above it and the text below it keep their places, and beside the text the scale does
   const margin = stacked ? 20 + 36 * text : Math.max(vh * 0.07, Math.min(56, vh * 0.085));
   const top = margin + safe.top;
-  const maxH = (stacked ? wordsFrom(frame, true) - 14 : vh - Math.max(margin, safe.bottom + 8)) - top;
+  const maxH = (stacked ? wordsFrom(frame, lengths) - 14 : vh - Math.max(margin, safe.bottom + 8)) - top;
   // in a stacked window the ruled lines need a place of their own, below her name and beside the painting
   const lines = stacked ? 2 * RULED * lineShare(aspect, frame) : 0;
   const w = Math.min((vw - left - right) / (1 + lines), maxH / (aspect + lines));
@@ -243,9 +272,9 @@ export const openedPicture = (aspect: number, frame: Frame): Rect => {
 };
 
 /** An opened painting with its ruled lines, which have grown with it. */
-export const openedPainting = (aspect: number, frame: Frame): Rect => {
-  const opened = openedPicture(aspect, frame);
-  return framed(opened, lineShare(aspect, frame) * opened.w);
+export const openedPainting = (piece: Piece, frame: Frame): Rect => {
+  const opened = openedPicture(piece, frame);
+  return framed(opened, lineShare(piece.aspect, frame) * opened.w);
 };
 
 /** Room for her name in the corner of a stacked window and, at the lower edge, for the menu. */
@@ -307,17 +336,18 @@ export const deckRoom = (frame: Frame): number => {
 /** Size of a title in a wide window, the same as in app.css. */
 const titleOf = ({ vw, low, text }: Frame): number => (low ? 21.6 : clamp(16.8 + vw * 0.0095, 24, 37.6)) * text;
 
+/** Characters in the longest place with its date. */
+const ORIGIN = 40;
+
 /** What the title and the words under it need at the bottom of a wide window, see app.css. */
 export const captionRoom = (frame: Frame): number => {
   const { vw, low, safe, text } = frame;
-  const below = edgeOf(vw) * 0.8 + 12 + safe.bottom;
-  if (low) return below + 106 * text;
   const width = Math.min(deckRoom(frame) - edgeOf(vw) - safe.left - 14, 512 * text);
-  const title = titleOf(frame);
-  // widths of the longest title, place and museum, measured in the fonts of the page
-  const inTitle = clamp(Math.ceil((20 * title) / width), 1, 3);
-  const inText = Math.ceil((290 * text) / width) + Math.ceil((345 * text) / width);
-  return below + title * (1.04 * inTitle + 0.32) + 22.1 * text * inText;
+  const [title, em] = [titleOf(frame), (low ? 14 : 16) * text];
+  const inTitle = Math.min(linesIn(width, CAPITAL * title, [LONGEST.title]), 4);
+  // where a painting is from has to wait in a low window until it is opened
+  const inText = linesIn(width, LETTER * em, low ? [LONGEST.whose] : [ORIGIN, LONGEST.whose]);
+  return edgeOf(vw) * 0.8 + 12 + safe.bottom + title * (1.04 * inTitle + 0.32) + 1.38 * em * inText;
 };
 
 /** The width of the menu in a stacked window, in type sizes. */
@@ -329,11 +359,12 @@ const ROW = 16.2;
  */
 export const hasRoom = (frame: Frame): boolean => {
   const { vw, vh, stacked, low, safe, text } = frame;
-  if (openedPicture(1.25, frame).h < 0.3 * Math.min(vh, 1.8 * vw)) return false;
+  if (openedPicture({ aspect: 1.25, lengths: LONGEST }, frame).h < 0.3 * Math.min(vh, 1.8 * vw)) return false;
   if (stacked) return vw - 2 * edgeOf(vw) >= ROW * typeOf(frame);
   const width = roomsOf(frame).left - edgeOf(vw) - safe.left - 14;
   const [title, em] = [titleOf(frame), (low ? 14 : 16) * text];
-  const words = 1.04 * title * linesIn(width, CAPITAL * title, [TITLE]) + 1.38 * em * linesIn(width, LETTER * em, FACTS);
+  const facts = linesIn(width, LETTER * em, [...LONGEST.facts, LONGEST.whose]);
+  const words = 1.04 * title * linesIn(width, CAPITAL * title, [LONGEST.title]) + 1.38 * em * facts;
   // her small name stands above them
   return words <= 0.78 * vh;
 };

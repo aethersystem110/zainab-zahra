@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { captionRoom, frameOf, wordsFrom } from '../../src/core/layout.ts';
 import { atRest, open } from './site.ts';
 
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
@@ -7,7 +8,7 @@ test.skip(({ isMobile }) => isMobile, 'The window of a phone keeps its size.');
 /** Laptops, half a screen, a tablet and phones, upright and on their side. */
 const WINDOWS = [
   [1512, 900], [1366, 768], [1024, 640], [960, 950], [768, 1024], [390, 844], [320, 568], [277, 500], [480, 480], [844, 390],
-  [568, 320],
+  [568, 320], [667, 375],
 ] as const;
 
 /** Which words lie on other words or on the painting, or stick out of the window. */
@@ -44,12 +45,21 @@ const collisions = (page: Page): Promise<readonly string[]> =>
     ];
   });
 
-const inEveryWindow = async (page: Page, view: string): Promise<readonly string[]> => {
+/** Her name is painted, so it cannot be asked where it is. But the layout keeps it above this height. */
+const belowHerName = (width: number, height: number): number => {
+  const frame = frameOf(width, height);
+  return frame.stacked ? wordsFrom(frame) : height - captionRoom(frame);
+};
+
+const inEveryWindow = async (page: Page, view: 'opened' | 'deck' | 'about'): Promise<readonly string[]> => {
   const found: string[] = [];
   for (const [width, height] of WINDOWS) {
     await page.setViewportSize({ width, height });
     await atRest(page, 90);
-    found.push(...(await collisions(page)).map((what) => `${view} at ${width} x ${height}: ${what}`));
+    const title = await page.locator('#ui .caption h2').boundingBox();
+    const over = view === 'deck' ? belowHerName(width, height) - title!.y : 0;
+    const problems = [...(await collisions(page)), ...(over > 1 ? [`title ${Math.round(over)} px too high`] : [])];
+    found.push(...problems.map((what) => `${view} at ${width} x ${height}: ${what}`));
   }
   return found;
 };
@@ -68,6 +78,17 @@ for (const longest of ['title', 'detailOf'] as const) {
     expect(await inEveryWindow(page, 'deck')).toEqual([]);
   });
 }
+
+test('a detail is called one in every window, also where only its museum has room below it', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 553 });
+  await open(page, './work/dark-water/');
+  const credit = page.locator('#ui .stand-in');
+  await expect.poll(() => credit.innerText()).toBe('Not her work. A detail from the Cleveland Museum of Art, 1967.241.');
+  await expect(page.locator('#ui .origin')).toBeHidden();
+  await page.setViewportSize({ width: 375, height: 667 });
+  await expect.poll(() => credit.innerText()).toBe('Not her work. Cleveland Museum of Art, 1967.241.');
+  await expect(page.locator('#ui .origin')).toContainText('Detail');
+});
 
 /** The text size of the browser, which is 16 pixels until someone changes it. */
 const readLarger = async (page: Page, percent: number): Promise<void> => {

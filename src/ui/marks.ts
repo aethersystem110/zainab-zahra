@@ -1,9 +1,9 @@
 import type { AppState } from '../app/state.ts';
 import { frontFolio, roomForText } from '../app/words.ts';
 import type { FolioDraw } from '../core/compose.ts';
-import { crowdsText, type Frame } from '../core/layout.ts';
+import { crowdsText, type Frame, type Piece } from '../core/layout.ts';
 import type { Rect } from '../core/math.ts';
-import type { Colours, Work } from '../core/types.ts';
+import type { Colours } from '../core/types.ts';
 import { setStyle, toggle } from './dom.ts';
 
 /** What the style sheet has to know about the whole page. */
@@ -22,15 +22,15 @@ export const markWindow = ({ stacked, low }: Frame): void => {
   toggle(document.documentElement, 'data-low', low);
 };
 
-export const markMode = (state: AppState, folios: readonly FolioDraw[], { aspect }: Work): void => {
+export const markMode = (state: AppState, folios: readonly FolioDraw[], piece: Piece): void => {
   const root = document.documentElement;
   const front = frontFolio(folios);
   if (root.dataset['mode'] !== state.mode) root.dataset['mode'] = state.mode;
   markWindow(state.frame);
-  setStyle(root, '--room', `${Math.round(roomForText(state, aspect))}px`);
+  setStyle(root, '--room', `${Math.round(roomForText(state, piece))}px`);
   // text would stand on an enlarged painting, so it leaves
   const enlarged = state.view.zoom > 1.02 || state.life.x > 0.1;
-  toggle(root, 'data-crowded', Boolean(state.mode === 'work' && enlarged && front && crowdsText(front.picture, state.frame)));
+  toggle(root, 'data-crowded', Boolean(state.mode === 'work' && enlarged && front && crowdsText(front.picture, piece.lengths, state.frame)));
   // until the painting has left the place of the buttons again, so that they never go out of sight in between
   toggle(root, 'data-life', state.mode === 'work' && (state.lifeSize || state.life.x > 0.1));
   toggle(root, 'data-waiting', state.intro.brush < 0.5);

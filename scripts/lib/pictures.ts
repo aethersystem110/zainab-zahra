@@ -84,7 +84,7 @@ export async function makeWork(source: WorkSource, sheet: WordSheet, folder: str
     writeFull(picture, shown, join(folder, FILES.full)),
     seedOf(picture, shown),
     writeLetters(picture, rects, join(folder, FILES.letters)),
-    writeOg({ ...og, colours, script: scriptAt(source.position) }, sheet, join(folder, FILES.og)),
+    writeOg({ ...og, colours, script: scriptAt(source.position), hers: !source.work.standIn }, sheet, join(folder, FILES.og)),
   ] as const;
   // When one part fails the others finish first, so that nothing is written after the clean-up.
   await Promise.allSettled(parts);

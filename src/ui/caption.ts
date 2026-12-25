@@ -1,4 +1,4 @@
-import { factsOf, standInSentence } from '../../plugins/facts.ts';
+import { factsOf, standInSentence, together } from '../../plugins/facts.ts';
 import type { Work } from '../core/types.ts';
 import { make } from './dom.ts';
 
@@ -12,13 +12,14 @@ export interface Caption {
 }
 
 const line = (name: string, ...text: readonly string[]): readonly HTMLElement[] =>
-  text.length ? [make('p', { class: name }, text.join(' '))] : [];
+  text.length ? [make('p', { class: name }, together(text.join(' ')))] : [];
 
 const standIn = (work: Work, opened: boolean): readonly HTMLElement[] => {
   const sentence = standInSentence(work, opened);
   if (!sentence) return [];
-  const link = make('a', { href: sentence.url, target: '_blank', rel: 'noopener' }, sentence.link);
-  return [make('p', { class: 'stand-in' }, sentence.before, link, sentence.after)];
+  const { before, brief, link, url, after } = sentence;
+  const museum = make('a', { href: url, target: '_blank', rel: 'noopener' }, link);
+  return [make('p', { class: 'stand-in' }, before, make('span', { class: 'brief' }, brief), museum, after)];
 };
 
 const textOf = (work: Work, href: string, opened: boolean): HTMLElement => {

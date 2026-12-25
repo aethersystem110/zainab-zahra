@@ -41,6 +41,13 @@ describe('files that cannot be used', () => {
     });
   });
 
+  it('may only have another name', async () => {
+    const problems = await said('names', (folder) =>
+      Promise.all(['work.json.txt', 'Painting.jpeg'].map((name) => writeFile(join(folder, name), 'x'))));
+    const missing = 'The file is missing. The folder holds Painting.jpeg, work.json.txt.';
+    expect(problems).toMatchObject({ 'work.json': missing, 'painting.jpg': missing });
+  });
+
   it('may be a link that leads nowhere', async () => {
     const problems = await said('link', (folder) => symlink('nowhere.jpg', join(folder, 'painting.jpg')));
     expect(problems['painting.jpg']).toBe('The file is missing.');
@@ -66,14 +73,19 @@ describe('a painting.jpg that is no JPEG', () => {
 });
 
 describe('a slip in the JSON', () => {
-  it.each(['{\n  "title": "x",\n  "kind": abstract\n}', '{ "zoom": [1, 2,] }', '{ "title": "x" "kind": 1 }', ''])(
-    'is told once and in one line: %j',
-    async (json) => {
-      const problems = await said('json', (folder) => writeFile(join(folder, 'work.json'), json));
-      expect(problems['work.json']).toMatch(/^This is not valid JSON\. .+[^.]\.$/);
-      expect(problems['work.json']?.match(/not valid JSON/g)).toHaveLength(1);
-    },
-  );
+  const saidOf = async (json: string): Promise<string | undefined> =>
+    (await said('json', (folder) => writeFile(join(folder, 'work.json'), json)))['work.json'];
+
+  it('is told in plain words when it is a usual one', async () => {
+    expect(await saidOf('{\n  "title": "x",\n  "date": "2026",\n}')).toBe('Take away the comma in line 3, because only } follows.');
+    expect(await saidOf('\uFEFF{ “title”: “x” }')).toBe('Line 1 has the quote “ where only " works.');
+  });
+
+  it.each(['{\n  "a": 1,,\n  "b": 2\n}', '{ "zoom": [.5, 2] }', '{}{}'])('is told once and in one line when it is not: %j', async (json) => {
+    const problem = await saidOf(json);
+    expect(problem).toMatch(/^This is not valid JSON\. .+[^.]\.$/);
+    expect(problem?.match(/not valid JSON/g)).toHaveLength(1);
+  });
 });
 
 describe('a painting of 2400 pixels', () => {

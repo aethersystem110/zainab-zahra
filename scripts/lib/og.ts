@@ -6,12 +6,12 @@ import type { Colours, LetterWindow, Script } from '../../src/core/types.ts';
 import { hexToRgb, mix } from './colour.ts';
 import type { Rgb } from './colour.ts';
 import { OG, RULED, ogLayout } from './og-layout.ts';
-import type { NamePlace } from './og-layout.ts';
+import type { NamePlace, OgLayout } from './og-layout.ts';
 import { cutPixels, encode } from './pixels.ts';
 import type { Pixels } from './pixels.ts';
 import type { Rect } from './windows.ts';
 import { distanceAt } from './words.ts';
-import type { WordSheet } from './words.ts';
+import type { Line, WordSheet } from './words.ts';
 
 /** Some chat apps ignore pictures that are much heavier than this. */
 export const OG_BYTES = 250_000;
@@ -28,6 +28,8 @@ export interface OgSource {
   readonly aspect: number;
   readonly colours: Colours;
   readonly script: Script;
+  /** A museum painting stands between the words of her name here too, so a line under it says that it is not hers. */
+  readonly hers: boolean;
   readonly zoom: number;
   /** The details behind the left and the right word, in pixels and as the browser knows them. */
   readonly rects: readonly [Rect, Rect];
@@ -96,6 +98,13 @@ function drawLines(painting: Rect, colours: Colours): readonly OverlayOptions[] 
   }).toReversed();
 }
 
+/** A line of text in one colour. */
+function drawLine({ pixels, width, height }: Line, colour: string, { left, top }: OgLayout['line']): OverlayOptions {
+  const data = Buffer.alloc(width * height * 4);
+  pixels.forEach((ink, i) => data.set([...hexToRgb(colour), ink], i * 4));
+  return { input: data, raw: { width, height, channels: 4 }, left, top };
+}
+
 async function encodeLight(picture: Pixels): Promise<Buffer> {
   for (const quality of QUALITIES) {
     const file = await encode(picture).jpeg({ quality, mozjpeg: true, chromaSubsampling: '4:4:4' }).toBuffer();
@@ -106,7 +115,7 @@ async function encodeLight(picture: Pixels): Promise<Buffer> {
 
 export async function writeOg(source: OgSource, sheet: WordSheet, file: string): Promise<void> {
   const { picture, shown, colours, letters, rects, zoom } = source;
-  const { painting, names } = ogLayout(source.aspect, source.script, sheet);
+  const { painting, names, line } = ogLayout(source.aspect, source.script, sheet);
   const { data: middle } = await cutPixels(picture, shown, painting);
   const drawn = await Promise.all(([0, 1] as const).map(async (side) => {
     const window = letters[side];
@@ -119,6 +128,7 @@ export async function writeOg(source: OgSource, sheet: WordSheet, file: string):
       ...drawn,
       ...drawLines(painting, colours),
       { input: Buffer.from(middle), raw: { width: painting.width, height: painting.height, channels: 3 }, left: painting.left, top: painting.top },
+      ...(source.hers ? [] : [drawLine(sheet.notHers, colours.ink, line)]),
     ])
     .removeAlpha()
     .raw()

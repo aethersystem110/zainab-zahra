@@ -1,7 +1,7 @@
 import { depthOf, type Deck } from './deck.ts';
 import type { Ground } from './ground.ts';
 import {
-  DEPTH, fadeAt, folioAt, framed, headroomOf, leavesWindow, lineOf, openedPicture, pictureOn, wayOut, type Frame,
+  DEPTH, fadeAt, folioAt, framed, headroomOf, leavesWindow, lineOf, openedPicture, pictureOn, wayOut, type Frame, type Piece,
 } from './layout.ts';
 import { clamp, easeOut, lerp, lerpRect, mod, smoothstep, type Rect } from './math.ts';
 import { depthLimit, workAt, type Sequence } from './sequence.ts';
@@ -37,8 +37,8 @@ export interface Pose {
   readonly deck: Deck;
   readonly ground: Ground;
   readonly sequence: Sequence;
-  /** Height / width of each work's picture. */
-  readonly aspects: readonly number[];
+  /** The shape of each work, and how much there is to read about it. */
+  readonly pieces: readonly Piece[];
   /** 0 = deck, 1 = the front picture is opened. */
   readonly open: number;
   /** 0 = the painting, 1 = the back of the folio. */
@@ -105,7 +105,7 @@ const scaled = (r: Rect, k: number, dy = 0): Rect => ({
 /** An opened picture at some depth: the next one waits hidden behind, the last one leaves below. */
 const openedAt = (pose: Pose, work: number, depth: number): Rect => {
   const { frame, view, life } = pose;
-  const rest = zoomedRect(openedPicture(pose.aspects[work]!, frame), Math.abs(depth) < 0.5 ? view : FIT);
+  const rest = zoomedRect(openedPicture(pose.pieces[work]!, frame), Math.abs(depth) < 0.5 ? view : FIT);
   const lifeRect = life > 0 ? pose.lifeRectOf(work) : null;
   const real = lifeRect ? lerpRect(rest, lifeRect, life) : rest;
   if (depth >= 0) return scaled(real, 1 - 0.16 * Math.min(depth, 1));
@@ -186,7 +186,7 @@ const folioPose = (pose: Pose, slot: number, limit: number): FolioDraw | null =>
   const work = workAt(pose.sequence, slot);
   const sheet = sheetAt(pose, slot, depth);
   const come = comeAt(pose, depth);
-  const mounted = pictureOn(sheet, pose.aspects[work]!, frame.head);
+  const mounted = pictureOn(sheet, pose.pieces[work]!.aspect, frame.head);
   const lines = framed(mounted, (lineOf(frame) * sheet.w) / frame.folio.w);
   const paper = paperOf(pose, slot, depth, sheet, lines);
   // the painting that a finger pulls away stays under it

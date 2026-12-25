@@ -1,7 +1,7 @@
 import { isLargerThanCard } from '../src/core/cards.ts';
 import { pathOf } from '../src/core/routes.ts';
 import type { Work } from '../src/core/types.ts';
-import { altText, contactLinks, factsLine, standInSentence } from './facts.ts';
+import { aboutText, altText, contactLinks, factsLine, standInSentence, together } from './facts.ts';
 import { el, escapeHtml } from './html.ts';
 import type { Page, PageData } from './page-list.ts';
 import { aspectOf, choiceOf, letterStyle, local } from './picture.ts';
@@ -13,13 +13,6 @@ const lines = (...parts: readonly string[]): string => parts.filter(Boolean).joi
 
 const link = (href: string, text: string, current = false): string =>
   el('a', { href, 'aria-current': current ? 'page' : null }, escapeHtml(text));
-
-/** Keeps a size together when the line ends. */
-const together = (text: string): string =>
-  text.replace(/\d[\d.]* by \d[\d.]* (mm|pixels)/g, (size) => size.replaceAll(' ', '\u00a0'));
-
-/** "A stand-" at the end of a line and "in from" on the next one cannot be read, so the word stays whole. */
-const wholeWord = (html: string): string => html.replace('stand-in', el('span', { class: 'whole' }, 'stand-in'));
 
 /** What the style sheet needs to set her name beside the first painting and to fill it with a detail. */
 const nameStyle = (work: Work, base: string): string =>
@@ -76,7 +69,7 @@ const facts = (work: Work): string => {
     el(
       'span',
       { class: 'stand-in' },
-      wholeWord(escapeHtml(origin.before)) + link(origin.url, origin.link) + escapeHtml(origin.after),
+      escapeHtml(origin.before) + link(origin.url, origin.link) + escapeHtml(origin.after),
     );
   return el('p', { class: 'facts' }, [escapeHtml(together(factsLine(work))), source].filter(Boolean).join(' '));
 };
@@ -122,7 +115,7 @@ const deck = (page: Page, data: PageData): string => {
   return el('ol', { class: 'works', role: 'list' }, lines('', ...items, ''));
 };
 
-const about = ({ site }: PageData): string => {
+const about = ({ site, works }: PageData): string => {
   const contact = contactLinks(site.contact).map(({ label, text, url }) =>
     el('p', { class: 'contact' }, `${escapeHtml(label)}: ${link(url, text)}`),
   );
@@ -132,7 +125,7 @@ const about = ({ site }: PageData): string => {
     lines(
       '',
       el('h2', { id: 'about-title' }, 'About'),
-      ...site.about.map((text) => el('p', {}, escapeHtml(text))),
+      ...aboutText(site, works).map((text) => el('p', {}, escapeHtml(text))),
       ...contact,
       '',
     ),

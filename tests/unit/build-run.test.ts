@@ -230,7 +230,7 @@ describe('a build that cannot work', () => {
     const report = await run(content, 'bad-out');
     const errors = errorsOf(report).join('\n');
     expect(errors).toMatch(/works\/one\/work\.json: "title" is empty/);
-    expect(errors).toMatch(/works\/two\/work\.json: .*not valid JSON/);
+    expect(errors).toMatch(/works\/two\/work\.json: Take away the comma in line 1/);
     expect(errors).toMatch(/works\/two\/painting\.jpg: .*missing/);
     expect(errors).toMatch(/works\/three.*order/);
     expect(report.problems.filter(({ level }) => level === 'warning')).toEqual(
@@ -243,7 +243,7 @@ describe('a build that cannot work', () => {
     const content = await writeContent('broken', { one: { ...WORK, kind: 'oil' } }, ['one']);
     await writeFile(join(content, 'site.json'), 'nothing');
     const errors = errorsOf(await run(content, 'broken-out')).join('\n');
-    expect(errors).toMatch(/site\.json: .*not valid JSON/);
+    expect(errors).toMatch(/site\.json: Line 1 has words without quotes: nothing\./);
     expect(errors).toMatch(/one\/work\.json: "kind"/);
   });
 

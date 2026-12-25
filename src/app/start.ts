@@ -1,3 +1,4 @@
+import { titleOf } from '../../plugins/facts.ts';
 import { guessPixelsPerMm, validCalibration } from '../core/measure.ts';
 import type { Frame } from '../core/layout.ts';
 import type { WordSheet } from '../core/name.ts';
@@ -70,12 +71,12 @@ const firstState = (works: readonly Work[], frame: Frame): AppState => {
   });
 };
 
-const share = async (state: AppState, base: string): Promise<string> => {
+const share = async (state: AppState, { site, base }: Ingredients): Promise<string> => {
   const work = act.workInFront(state);
   const url = new URL(`${base}work/${work.slug}/`, location.href).href;
   if (navigator.share && byTouch()) {
     try {
-      await navigator.share({ title: work.title, url });
+      await navigator.share({ title: titleOf(work, site.name), url });
       return 'Share';
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return 'Share';
@@ -143,7 +144,7 @@ const connect = (all: Ingredients, machine: Machine, canvas: HTMLCanvasElement):
     onClose: () => machine.send(act.close),
     onStep: (by) => machine.send((s) => act.step(s, by, performance.now())),
     onLifeSize: () => machine.send((s) => act.setLifeSize(s, !s.lifeSize)),
-    onShare: () => share(machine.state(), base),
+    onShare: () => share(machine.state(), all),
     onLook: (hex) => machine.send((s) => act.isolate(s, hex)),
     onPaint: (hex) => machine.send((s) => act.paintPage(s, s.tint?.colours.page === hex ? null : hex)),
     onPixelsPerMm: (value) => {

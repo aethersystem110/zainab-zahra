@@ -84,7 +84,7 @@ export const poseOf = (state: AppState): Pose => ({
   deck: state.deck,
   ground: state.ground,
   sequence: state.sequence,
-  aspects: state.works.map((w) => w.aspect),
+  pieces: state.pieces,
   open: state.open.x,
   turned: state.turned.x,
   turnedSlot: state.turnedSlot,
@@ -136,7 +136,7 @@ const sourceOf = (state: AppState, folios: readonly FolioDraw[]): Rect => {
   const slot = wash && wash.f < 1 ? wash.slot : arriving;
   const folio = folios.find((f) => f.slot === slot);
   const paper = folio?.paper ?? folioAt(clamp(depthOf(deck, slot), -1.35, DEPTH), frame);
-  const opened = openedPicture(state.works[workAt(state.sequence, slot)]!.aspect, frame);
+  const opened = openedPicture(state.pieces[workAt(state.sequence, slot)]!, frame);
   return lerpRect(paper, opened, state.open.x);
 };
 

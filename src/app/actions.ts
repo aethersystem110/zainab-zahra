@@ -1,6 +1,6 @@
 import { inkFor, parseHex, toHex } from '../core/colour.ts';
 import { deckIsStill, drag, goTo, hold, release, restOf, turn } from '../core/deck.ts';
-import { openedPicture, wayOut, type Frame } from '../core/layout.ts';
+import { openedPicture, wayOut, type Frame, type Piece } from '../core/layout.ts';
 import { clamp } from '../core/math.ts';
 import { pushed, type Push } from '../core/push.ts';
 import { slotOf, workAt } from '../core/sequence.ts';
@@ -15,6 +15,7 @@ import { NO_WAY, setOf, type AppState, type Filter, type Way } from './state.ts'
 export const frontSlot = (state: AppState): number => restOf(state.deck);
 export const frontWork = (state: AppState): number => workAt(state.sequence, frontSlot(state));
 export const workInFront = (state: AppState): Work => state.works[frontWork(state)]!;
+export const pieceInFront = (state: AppState): Piece => state.pieces[frontWork(state)]!;
 
 /**
  * The deck listens unless a painting is just opening or its back is turned to us. A painting that is half way
@@ -119,9 +120,8 @@ export const pickFilter = (state: AppState, filter: Filter): AppState => {
 };
 
 export const boundsOf = (state: AppState): Bounds => {
-  const work = workInFront(state);
-  const rect = openedPicture(work.aspect, state.frame);
-  return { rect, vw: state.frame.vw, vh: state.frame.vh, max: maxZoom(work.fullPixels[0], rect.w) };
+  const rect = openedPicture(pieceInFront(state), state.frame);
+  return { rect, vw: state.frame.vw, vh: state.frame.vh, max: maxZoom(workInFront(state).fullPixels[0], rect.w) };
 };
 
 const canZoom = (state: AppState): boolean =>

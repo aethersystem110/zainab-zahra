@@ -1,7 +1,8 @@
 # Zainab Zahra: how the site is designed
 
 One idea: **distance**. Far away a painting is abstract. At reading distance it is a miniature. Up close it is
-brush marks again. Her two bodies of work, abstracts and Mughal miniatures, are the same thing at two distances.
+colour again, one brush mark beside the next. Her two bodies of work, abstracts and Mughal miniatures, are the same
+thing at two distances.
 
 ## The first screen
 - A deck of album folios. The front folio's margin colour **is** the page colour, so nothing is left of the margin but
@@ -68,10 +69,13 @@ brush marks again. Her two bodies of work, abstracts and Mughal miniatures, are 
   there, Escape goes back one step at a time.
 - The keyboard never loses its place: when words are written anew, a filter changes the list or an enlarged painting
   covers a button, it goes to the same thing in its new form, or to Close.
-- A painting is told as it is seen: from the deck its title, that it is a stand-in, what can be seen in it and where it
-  comes from. Its size and material follow when it is opened.
+- A painting is told as it is seen: from the deck its title, that it is not her work, what can be seen in it and where
+  it comes from. Its size and material follow when it is opened.
 
-## Large text
+## Long and large text
+On a phone the words stand below an opened painting. It is as large as its own words allow, so one with little to read
+gets more of the window. A title has room up to 80 characters and a note up to 240; the build says when one is longer.
+
 Whoever reads larger text gets it: the paintings make room for the words, on a phone up to about one and a half times
 the usual size. Where the words would leave next to nothing to a painting, or in a tiny window, the plain page takes
 over, which scrolls, and goes on with the same painting.
@@ -84,7 +88,12 @@ Savate (name and titles only, 24 px and up). Anek Latin 440 at 96 % width for ev
 Urdu is never letter-spaced and always marked `lang="ur" dir="rtl"`.
 
 ## Words
-Facts and plain verbs. No slogans, no invented biography. Museum paintings are always named as stand-ins.
+Facts and plain verbs. No slogans, no invented biography.
+
+Her name stands around every painting in large letters, so a museum painting could pass for one of hers. That it is not
+her work is therefore the first thing its caption says. The title of its page, a shared link and the picture of that
+link say it too, and the text about her ends with whose the paintings are. All of this goes by itself with the last of
+them. A title names what can be seen, and the museum's title follows where only a part of a painting is shown.
 
 ## Never
 Cream-and-serif, small caps labels, monospace details, index numbers, middle dots, arrows on buttons, gradients,
