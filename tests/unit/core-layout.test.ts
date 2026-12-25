@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  aboutAt, crowdsText, DEPTH, fadeAt, FOLIO, folioAt, frameOf, headroomOf, leavesWindow, openedPainting, openedPicture, paintingAt,
-  pictureOn, stackOf, wayOut, wordsFrom, type AboutPlace, type Frame,
+  aboutAt, captionRoom, crowdsText, DEPTH, fadeAt, FOLIO, folioAt, frameOf, hasRoom, headroomOf, leavesWindow, NO_INSETS,
+  openedPainting, openedPicture, paintingAt, pictureOn, roomsOf, stackOf, wayOut, wordsFrom, type AboutPlace, type Frame,
 } from '../../src/core/layout.ts';
 import {
   allFinite, ASPECTS, failing, FRAMES, freeIn, LAPTOP, liesIn, NOTCHED, overlap, STACKED, TEXTS, WIDE, windowOf,
@@ -212,5 +212,52 @@ describe('a window that the camera or a bar covers in part', () => {
 
   it('changes nothing where nothing is covered', () => {
     expect(frameOf(1440, 900, { top: 0, right: 0, bottom: 0, left: 0 })).toEqual(LAPTOP);
+  });
+});
+
+describe('text that someone reads larger than usual', () => {
+  const larger = (vw: number, vh: number, text: number): Frame => frameOf(vw, vh, NO_INSETS, text);
+  /** The steps of the text size on an iPhone, and of the browsers on a computer. */
+  const STEPS = [1.15, 1.25, 1.5, 1.75, 2] as const;
+  const roomy = STEPS.flatMap((text) => FRAMES.map(({ vw, vh }) => larger(vw, vh, text))).filter(hasRoom);
+
+  it('changes nothing at its usual size', () => {
+    expect(larger(390, 844, 1)).toEqual(frameOf(390, 844));
+  });
+
+  it('gets a place that grows with it', () => {
+    for (const [vw, vh] of [[390, 844], [820, 1180], [1180, 820], [844, 390]] as const) {
+      const [usual, large] = [frameOf(vw, vh), larger(vw, vh, 1.3)];
+      if (usual.stacked) {
+        for (const opened of [false, true]) expect(wordsFrom(large, opened)).toBeLessThan(wordsFrom(usual, opened));
+      } else {
+        expect(captionRoom(large)).toBeGreaterThan(captionRoom(usual));
+        expect(roomsOf(large).left).toBeGreaterThan(roomsOf(usual).left);
+      }
+    }
+  });
+
+  it('leaves the paintings clear of it, and large enough to look at', () => {
+    expect(failing(roomy, (f) => everyAspect((a) => {
+      const picture = openedPicture(a, f);
+      return liesIn(openedPainting(a, f), windowOf(f)) && !crowdsText(picture, f) && Math.max(picture.w / f.vw, picture.h / f.vh) >= 0.2;
+    }))).toEqual([]);
+    expect(failing(roomy.filter((f) => f.stacked), (f) => stackOf(f).lower.y + stackOf(f).lower.h <= wordsFrom(f, false) + 0.001)).toEqual([]);
+  });
+
+  it('has room beside the paintings on a phone up to half as large again, and on a computer up to twice as large', () => {
+    expect([1.15, 1.3, 1.5].map((text) => hasRoom(larger(390, 844, text)))).toEqual([true, true, true]);
+    expect([1.5, 1.7].map((text) => hasRoom(larger(1512, 900, text)))).toEqual([true, true]);
+  });
+
+  it('has none where it would leave next to nothing to a painting, or would not fit itself', () => {
+    expect([larger(390, 844, 2), larger(844, 390, 1.6), larger(1180, 820, 2), larger(1512, 900, 2.5)].map(hasRoom)).toEqual([false, false, false, false]);
+  });
+
+  it('has room at its usual size in every window but the smallest', () => {
+    const phones = [[270, 480], [277, 500], [300, 480], [320, 568], [360, 640], [568, 320], [667, 331], [844, 340]] as const;
+    expect(phones.filter(([vw, vh]) => !hasRoom(frameOf(vw, vh)))).toEqual([]);
+    expect(failing([...FRAMES, ...NOTCHED], hasRoom)).toEqual([]);
+    expect([frameOf(320, 200), frameOf(250, 500), frameOf(480, 230)].map(hasRoom)).toEqual([false, false, false]);
   });
 });

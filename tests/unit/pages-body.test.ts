@@ -47,7 +47,7 @@ describe('the first page', () => {
   it('links each picture to its page and keeps room for it', () => {
     expect(html).toContain('href="/zainab-zahra/work/dark-water/"');
     expect(html).toContain(
-      '<img src="/zainab-zahra/art/dark-water/card.webp" width="800" height="1200" loading="lazy" decoding="async" alt="Detail of Royal women celebrating Diwali">',
+      '<img src="/zainab-zahra/art/dark-water/card.webp" width="800" height="1200" loading="lazy" decoding="async" alt="Dark water">',
     );
   });
 

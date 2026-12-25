@@ -94,9 +94,20 @@ export const createPalette = (events: PaletteEvents): Palette => {
   listenToFinger(node, events.onLook);
   let slug = '';
   let ground = '';
+  let isPlacing = false;
+  const quietly: PaletteEvents = { ...events, onLook: (hex) => { if (!isPlacing) events.onLook(hex); } };
+  /** The keyboard stays at its place among the dabs, but nobody asked for that colour of the next painting yet. */
+  const refill = (work: Work): void => {
+    const place = [...node.children].findIndex((child) => child === document.activeElement);
+    const dabs = work.pigments.map((p, i) => dab(p, i, quietly));
+    isPlacing = true;
+    node.replaceChildren(...dabs);
+    if (place >= 0) dabs[Math.min(place, dabs.length - 1)]?.focus({ preventScroll: true });
+    isPlacing = false;
+  };
   const show = (work: Work, page: string, painted: string | null): void => {
     if (work.slug === slug && page === ground) return;
-    if (work.slug !== slug) node.replaceChildren(...work.pigments.map((p, i) => dab(p, i, events)));
+    if (work.slug !== slug) refill(work);
     [slug, ground] = [work.slug, page];
     for (const child of node.querySelectorAll<HTMLElement>('.dab')) {
       const hex = child.dataset['hex']!;

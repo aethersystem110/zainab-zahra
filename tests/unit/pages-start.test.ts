@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { frameOf, hasRoom, type Frame } from '../../src/core/layout.ts';
 
 const PROJECT = join(import.meta.dirname, '../..');
 const script = /<script>([\s\S]*?)<\/script>/.exec(readFileSync(join(PROJECT, 'index.html'), 'utf8'))?.[1] ?? '';
@@ -63,9 +64,16 @@ describe('the script that decides between the plain and the painted page', () =>
     expect(visit({ hasRoom: false }).marks()).toEqual(['data-paintable']);
   });
 
-  it('means the same windows as the code that starts the painted page', () => {
-    const query = /matchMedia\('([^']+)'\)/.exec(script)?.[1] ?? 'no window size in index.html';
-    expect(readFileSync(join(PROJECT, 'src/main.ts'), 'utf8')).toContain(query);
+  it('means nearly the same windows as the code that starts the painted page, and leaves none of them out', () => {
+    const [, w, h] = /\(min-width: (\d+)px\) and \(min-height: (\d+)px\)/.exec(script)!.map(Number) as [number, number, number];
+    const roomy = (from: number, to: number, size: (n: number) => Frame): readonly number[] =>
+      Array.from({ length: to - from }, (_, i) => from + i).filter((n) => hasRoom(size(n)));
+    const narrowest = Math.min(...[480, 568, 640, 740, 900].flatMap((vh) => roomy(200, 400, (vw) => frameOf(vw, vh))));
+    const lowest = Math.min(...[568, 640, 844, 1000, 1400, 1920].flatMap((vw) => roomy(200, 400, (vh) => frameOf(vw, vh))));
+    expect(narrowest - w).toBeGreaterThanOrEqual(0);
+    expect(narrowest - w).toBeLessThan(6);
+    expect(lowest - h).toBeGreaterThanOrEqual(0);
+    expect(lowest - h).toBeLessThan(6);
   });
 
   it.each([

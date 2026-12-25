@@ -20,7 +20,7 @@ itself in a few minutes.
 Ctrl and C stop it. After a change in `content`, stop it and start it again.
 
 A browser that cannot draw the painted version shows a plain page with the same paintings and texts, and so does a very
-small window. To see it, add `?plain` to an address.
+small window, or one with very large text. To see it, add `?plain` to an address.
 
 ## Add a painting or replace a stand-in
 
@@ -89,6 +89,7 @@ When the last stand-in is gone, also delete what is said about the museums: the 
 | `medium` | For example `Opaque watercolour, ink and gold on paper`. Can be left out. |
 | `size` | Width and height in millimetres. The scale and "Life size" need it. Can be left out. |
 | `note` | One or two sentences by her. Can be left out. |
+| `description` | What can be seen in the painting, in one or two plain sentences. It does not show on the page: programs read it to people who cannot see. Can be left out, but please write it. |
 | `detailOf` | The title of the whole painting, when the picture shows only a part of it. If that is the same as `title`, the page just says "Detail". |
 | `standIn` | Only for a museum painting: the painter if the museum names one, the museum, its number there, its page and the licence. Without this field the site presents the painting as hers. |
 | `crop` | Shows only a part of `painting.jpg`: left, top, right and bottom, each between 0 and 1. |

@@ -31,7 +31,8 @@ export const markMode = (state: AppState, folios: readonly FolioDraw[], { aspect
   // text would stand on an enlarged painting, so it leaves
   const enlarged = state.view.zoom > 1.02 || state.life.x > 0.1;
   toggle(root, 'data-crowded', Boolean(state.mode === 'work' && enlarged && front && crowdsText(front.picture, state.frame)));
-  toggle(root, 'data-life', state.mode === 'work' && state.lifeSize);
+  // until the painting has left the place of the buttons again, so that they never go out of sight in between
+  toggle(root, 'data-life', state.mode === 'work' && (state.lifeSize || state.life.x > 0.1));
   toggle(root, 'data-waiting', state.intro.brush < 0.5);
 };
 

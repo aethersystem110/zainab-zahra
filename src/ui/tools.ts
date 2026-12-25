@@ -10,6 +10,7 @@ export interface ToolEvents {
 export interface Tools {
   readonly node: HTMLElement;
   readonly show: (work: Work, lifeSize: boolean) => void;
+  readonly focusLifeSize: () => void;
 }
 
 const MESSAGE_MS = 2600;
@@ -34,5 +35,5 @@ export const createTools = (events: ToolEvents): Tools => {
     life.hidden = !work.size;
     life.setAttribute('aria-pressed', String(lifeSize));
   };
-  return { node, show };
+  return { node, show, focusLifeSize: () => life.focus({ preventScroll: true }) };
 };

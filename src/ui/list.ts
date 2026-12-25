@@ -3,8 +3,10 @@ import type { Work } from '../core/types.ts';
 import { toggle } from './dom.ts';
 
 export interface List {
-  /** Follows the deck: the link of the front painting is the one that Tab reaches. */
-  readonly show: (front: number) => void;
+  /** Follows the deck: the link of the front painting is the one that Tab reaches, and only the chosen ones are listed. */
+  readonly show: (front: number, chosen: readonly number[]) => void;
+  /** The link of the painting in front. */
+  readonly link: () => HTMLElement | null;
 }
 
 /**
@@ -27,7 +29,8 @@ export const createList = (root: ParentNode, works: readonly Work[], onReach: (w
     item?.addEventListener('focusout', mark);
   }
 
-  const show = (work: number): void => {
+  const show = (work: number, chosen: readonly number[]): void => {
+    items.forEach((item, i) => item && toggle(item, 'data-aside', i !== work && !chosen.includes(i)));
     // behind the plain page the deck goes on, but there the links are left alone
     if (work === front || !isLive()) return;
     const [before, now] = [linkOf(front), linkOf(work)];
@@ -36,5 +39,5 @@ export const createList = (root: ParentNode, works: readonly Work[], onReach: (w
     front = work;
     if (before && before === document.activeElement) now?.focus({ preventScroll: true });
   };
-  return { show };
+  return { show, link: () => linkOf(front) };
 };

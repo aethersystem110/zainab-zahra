@@ -22,6 +22,7 @@ const FULL: WorkFile = {
   medium: 'Opaque watercolour on paper',
   size: { width: 120, height: 200 },
   note: 'One sentence.',
+  description: 'A man kneels.',
   standIn: { museum: 'Cleveland Museum of Art', accession: '1.2', url: 'https://example.org/1', licence: 'CC0' },
   crop: [0.1, 0, 0.9, 1],
 };

@@ -4,6 +4,7 @@ interface DeckHandle {
   readonly state: () => {
     readonly mode: string;
     readonly filter: string;
+    readonly lifeSize: boolean;
     /** The colour of the palette that is shown alone. */
     readonly onlyHex: string | null;
     readonly tint: { readonly colours: { readonly page: string } } | null;

@@ -13,7 +13,7 @@ const HEAD = { wide: 0.035, stacked: 0.02 } as const;
 export const RULED = 7;
 /** Folios fade out behind this depth. */
 export const DEPTH = 5.7;
-/** Width of the menu at the bottom right with its margins, in CSS pixels. */
+/** Width of the menu at the bottom right with its margins, in CSS pixels, at the usual size of text. */
 const MENU = 296;
 
 /** What the camera, the round corners and the bar at the bottom of a phone take from its window, in CSS pixels. */
@@ -31,6 +31,8 @@ export interface Frame {
   readonly vh: number;
   /** Paintings may lie there, words may not. */
   readonly safe: Insets;
+  /** How much larger than usual someone reads: 1, or what they have set in their browser. */
+  readonly text: number;
   /** Upright and square windows: her name stands above and below the deck, the text at the bottom. */
   readonly stacked: boolean;
   /** Low windows, such as a phone on its side: there is only room for what matters most. */
@@ -45,25 +47,40 @@ export interface Frame {
   readonly unit: number;
 }
 
-type Sized = Pick<Frame, 'vw' | 'vh' | 'safe'>;
+type Sized = Pick<Frame, 'vw' | 'vh' | 'safe' | 'text'>;
 
 /** Free space at the edges of the window, --edge in app.css. */
 export const edgeOf = (vw: number): number => clamp(vw * 0.025, 18, 44);
 
-/** Size of the text in a stacked window, the same as in app.css. */
-const typeOf = (vw: number): number => clamp(8.8 + 0.0145 * vw, 14, 20);
-/** What the title, the line below it and the menu need at the bottom of a stacked window. */
-const footOf = ({ vw, safe }: Sized): number => Math.max(128, 7.4 * typeOf(vw)) + safe.bottom;
-
-/** Characters in the longest facts of a work: what it is and where it is from, how large it is, whose it is. */
+/** Characters in the longest title, and in the longest facts: what it is and where it is from, how large it is, whose it is. */
+const TITLE = 44;
 const FACTS = [145, 60, 55] as const;
+/** The width of an average letter of the text and of a title, in type sizes. */
+const [LETTER, CAPITAL] = [0.46, 0.5] as const;
+
+/** How many lines texts of so many characters take in a column. All sizes in pixels. */
+const linesIn = (width: number, letter: number, lengths: readonly number[]): number =>
+  lengths.reduce((sum, length) => sum + Math.ceil((length * letter) / width), 0);
+
+/** Size of the text in a stacked window, the same as in app.css. */
+const typeOf = ({ vw, text }: Sized): number => clamp(8.8 + 0.0145 * vw, 14, 20) * text;
+
+/** What the title, the line below it and the menu need at the bottom of a stacked window. */
+const footOf = (size: Sized): number => {
+  const { vw, safe } = size;
+  const em = typeOf(size);
+  const width = vw - 2 * edgeOf(vw);
+  const lines = 1.56 * linesIn(width, 1.5 * CAPITAL * em, [TITLE]) + 1.38 * linesIn(width, LETTER * em, FACTS.slice(2));
+  return Math.max(128, 7.4 * em, (3.43 + lines) * em) + safe.bottom;
+};
+
 /** The same with an opened painting: dabs, title, the facts and the buttons. A low window shows only the last fact. */
-const openedFootOf = ({ vw, low, safe }: Frame): number => {
-  const em = typeOf(vw);
-  const inLine = (vw - 2 * edgeOf(vw)) / (0.46 * em);
-  const lines = FACTS.slice(low ? 2 : 0).reduce((sum, length) => sum + Math.ceil(length / inLine), 0);
+const openedFootOf = (frame: Frame): number => {
+  const { vw, low, safe, text } = frame;
+  const em = typeOf(frame);
+  const lines = linesIn(vw - 2 * edgeOf(vw), LETTER * em, FACTS.slice(low ? 2 : 0));
   // without the long facts there is nothing to spare for a title in two lines
-  return 54 + em * (5.3 + 1.38 * lines + (low ? 1.56 : 0)) + safe.bottom;
+  return 54 * text + em * (5.3 + 1.38 * lines + (low ? 1.56 : 0)) + safe.bottom;
 };
 
 /** From here down a stacked window belongs to the words. */
@@ -117,24 +134,24 @@ const STRIPS = 5 * (1 - 5 / 12.4);
 /** Beside the deck of a narrower window her name would be small. */
 const NARROW = 1.06;
 
-export const frameOf = (vw: number, vh: number, safe: Insets = NO_INSETS): Frame => {
+export const frameOf = (vw: number, vh: number, safe: Insets = NO_INSETS, text = 1): Frame => {
   const stacked = vw <= vh * NARROW;
   const low = vh <= 560;
   const unit = clamp(Math.min(vw, vh * 1.3) / 1100, 0.55, 1.35);
   if (stacked) {
-    const { h, folioY, strips } = stackOf({ vw, vh, safe });
+    const { h, folioY, strips } = stackOf({ vw, vh, safe, text });
     const w = h * FOLIO;
     const folio: Rect = { x: (vw - w) / 2, y: folioY, w, h };
-    return { vw, vh, safe, stacked, low, folio, head: HEAD.stacked, step: strips / STRIPS, unit };
+    return { vw, vh, safe, text, stacked, low, folio, head: HEAD.stacked, step: strips / STRIPS, unit };
   }
   const h = 0.62 * vh;
   const w = h * FOLIO;
   const folio: Rect = { x: (vw - w) / 2, y: 0.595 * vh - h / 2, w, h };
-  return { vw, vh, safe, stacked, low, folio, head: HEAD.wide, step: 0.085 * vh, unit };
+  return { vw, vh, safe, text, stacked, low, folio, head: HEAD.wide, step: 0.085 * vh, unit };
 };
 
 /** How much wider than the front folio a turned one can be beside the menu. Below 0 it has to leave the window. */
-const roomBelow = ({ vw, folio, safe }: Frame): number => (vw - 2 * (MENU + safe.right)) / folio.w - 1;
+const roomBelow = ({ vw, folio, safe, text }: Frame): number => (vw - 2 * (MENU * text + safe.right)) / folio.w - 1;
 
 /** True where a turned folio is out of sight afterwards. In other windows it lies at the lower edge. */
 export const leavesWindow = (frame: Frame): boolean => frame.stacked || roomBelow(frame) < 0;
@@ -192,11 +209,11 @@ export const paintingAt = (frame: Frame, aspect: number): Rect =>
 const RIM = 8;
 
 /** What an opened picture leaves free: on the left for the text, on the right for the colours and buttons. */
-export const roomsOf = ({ vw, stacked, low, safe }: Frame): { readonly left: number; readonly right: number } => {
+export const roomsOf = ({ vw, stacked, low, safe, text }: Frame): { readonly left: number; readonly right: number } => {
   if (stacked) return { left: RIM + safe.left, right: RIM + safe.right };
   // the lower the window, the wider the lines have to be
-  if (low) return { left: Math.min(vw * 0.44, 340) + safe.left * 0.6, right: 150 + safe.right };
-  const side = Math.min(clamp(vw * 0.225, 250, 520), vw * 0.3);
+  if (low) return { left: Math.min(vw * 0.44, 340 * text) + safe.left * 0.6, right: 150 * text + safe.right };
+  const side = Math.min(clamp(vw * 0.225, 250 * text, 520 * text), vw * 0.3);
   return { left: side + safe.left, right: side + safe.right };
 };
 
@@ -212,10 +229,10 @@ export const crowdsText = (picture: Rect, frame: Frame): boolean => {
 
 /** The opened picture before anyone zooms: as large as the window allows beside its text. */
 export const openedPicture = (aspect: number, frame: Frame): Rect => {
-  const { vw, vh, stacked, safe } = frame;
+  const { vw, vh, stacked, safe, text } = frame;
   const { left, right } = roomsOf(frame);
   // the button above it and the text below it keep their places, and beside the text the scale does
-  const margin = stacked ? 56 : Math.max(vh * 0.07, Math.min(56, vh * 0.085));
+  const margin = stacked ? 20 + 36 * text : Math.max(vh * 0.07, Math.min(56, vh * 0.085));
   const top = margin + safe.top;
   const maxH = (stacked ? wordsFrom(frame, true) - 14 : vh - Math.max(margin, safe.bottom + 8)) - top;
   // in a stacked window the ruled lines need a place of their own, below her name and beside the painting
@@ -249,15 +266,15 @@ export interface AboutPlace {
 }
 
 /** The text fills the space between the menu and her name, which stands in the corner or above and below it. */
-const aboutStacked = (frame: Frame, text: number): AboutPlace => {
+const aboutStacked = (frame: Frame, high: number): AboutPlace => {
   const { vw, vh, safe } = frame;
   const { word, lower, gap } = stackOf(frame);
-  const floor = vh - FOOT - safe.bottom;
+  const floor = vh - FOOT * frame.text - safe.bottom;
   const [from, to] = [word.y + word.h + gap, floor - lower.h - gap];
-  const crowded = text > to - from;
+  const crowded = high > to - from;
   const [top, room] = crowded ? [CORNER + safe.top, floor - CORNER - safe.top] : [from, to - from];
   const w = backWidth(frame);
-  const h = Math.min(text, room);
+  const h = Math.min(high, room);
   const back: Rect = { x: (vw - w) / 2, y: top + (room - h) / 2, w, h };
   return { back, front: { ...back, y: top, h: room }, crowded };
 };
@@ -265,17 +282,17 @@ const aboutStacked = (frame: Frame, text: number): AboutPlace => {
 /** The most her small name takes in the corner of a wide window. */
 export const cornerWidth = (vw: number): number => clamp(vw * 0.15, 120, 260);
 
-/** text: the height it takes at `backWidth`. */
-export const aboutAt = (frame: Frame, text: number): AboutPlace => {
-  const { vw, vh, stacked, folio, safe } = frame;
-  if (stacked) return aboutStacked(frame, text);
+/** high: the height the text takes at `backWidth`. */
+export const aboutAt = (frame: Frame, high: number): AboutPlace => {
+  const { vw, vh, stacked, folio, safe, text } = frame;
+  if (stacked) return aboutStacked(frame, high);
   const w = backWidth(frame);
   // in a small window it makes room for the menu: on its right or, where her name then has no corner, below
-  const beside = vw - w - MENU - safe.right;
+  const beside = vw - w - MENU * text - safe.right;
   const under = beside < edgeOf(vw) + safe.left + cornerWidth(vw) + 12;
-  const [above, below] = under ? [12, 48] : [0.06 * vh, 0.06 * vh];
+  const [above, below] = under ? [12, 48 * text] : [0.06 * vh, 0.06 * vh];
   const [top, bottom] = [above + safe.top, below + safe.bottom];
-  const h = Math.min(text, vh - top - bottom);
+  const h = Math.min(high, vh - top - bottom);
   const x = under ? vw - w - 12 - safe.right : Math.min((vw - w) / 2, beside);
   const back: Rect = { x, y: top + (vh - top - bottom - h) / 2, w, h };
   return { back, front: back, crowded: Math.min(x, vw - x - w) < folio.x * 0.9 };
@@ -287,15 +304,36 @@ export const deckRoom = (frame: Frame): number => {
   return next.y < frame.vh - 4 ? Math.min(next.x, frame.folio.x) : frame.folio.x;
 };
 
+/** Size of a title in a wide window, the same as in app.css. */
+const titleOf = ({ vw, low, text }: Frame): number => (low ? 21.6 : clamp(16.8 + vw * 0.0095, 24, 37.6)) * text;
+
 /** What the title and the words under it need at the bottom of a wide window, see app.css. */
 export const captionRoom = (frame: Frame): number => {
-  const { vw, low, safe } = frame;
+  const { vw, low, safe, text } = frame;
   const below = edgeOf(vw) * 0.8 + 12 + safe.bottom;
-  if (low) return below + 106;
-  const width = Math.min(deckRoom(frame) - edgeOf(vw) - safe.left - 14, 512);
-  const title = clamp(16.8 + vw * 0.0095, 24, 37.6);
+  if (low) return below + 106 * text;
+  const width = Math.min(deckRoom(frame) - edgeOf(vw) - safe.left - 14, 512 * text);
+  const title = titleOf(frame);
   // widths of the longest title, place and museum, measured in the fonts of the page
   const inTitle = clamp(Math.ceil((20 * title) / width), 1, 3);
-  const inText = Math.ceil(290 / width) + Math.ceil(345 / width);
-  return below + title * (1.04 * inTitle + 0.32) + 22.1 * inText;
+  const inText = Math.ceil((290 * text) / width) + Math.ceil((345 * text) / width);
+  return below + title * (1.04 * inTitle + 0.32) + 22.1 * text * inText;
+};
+
+/** The width of the menu in a stacked window, in type sizes. */
+const ROW = 16.2;
+
+/**
+ * False where the words, as large as someone reads them, do not fit or leave next to nothing to the paintings.
+ * Then the plain page, which scrolls, is the better one.
+ */
+export const hasRoom = (frame: Frame): boolean => {
+  const { vw, vh, stacked, low, safe, text } = frame;
+  if (openedPicture(1.25, frame).h < 0.3 * Math.min(vh, 1.8 * vw)) return false;
+  if (stacked) return vw - 2 * edgeOf(vw) >= ROW * typeOf(frame);
+  const width = roomsOf(frame).left - edgeOf(vw) - safe.left - 14;
+  const [title, em] = [titleOf(frame), (low ? 14 : 16) * text];
+  const words = 1.04 * title * linesIn(width, CAPITAL * title, [TITLE]) + 1.38 * em * linesIn(width, LETTER * em, FACTS);
+  // her small name stands above them
+  return words <= 0.78 * vh;
 };

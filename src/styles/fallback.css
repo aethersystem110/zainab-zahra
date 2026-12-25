@@ -54,6 +54,9 @@ html:not(.live) [hidden] { display: none !important; }
   white-space: nowrap;
 }
 
+/* those that the choice of the visitor leaves out; the plain page has no choice, so it shows them all */
+.live .work[data-aside] { display: none; }
+
 /* The painted version changes the colours on <html>; the ones written into <body> must not hide them. */
 .live body { --page: inherit !important; --name: inherit !important; --ink: inherit !important; }
 
@@ -103,12 +106,15 @@ html:not(.live) {
     box-sizing: border-box;
     display: flex;
     justify-content: space-between;
-    height: var(--head);
+    /* more where someone reads larger text, for the two links */
+    min-height: var(--head);
     padding: var(--edge) var(--side) 0;
     overflow-x: clip;
     scroll-snap-align: start;
   }
 
+  /* it is made to fit its line, so it does not grow with the text of someone who reads larger */
+  & .name { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   & .name a { font: 820 var(--type) / 1.5 var(--title); white-space: nowrap; text-decoration: none; }
   & .name [lang] { margin-inline-start: 0.15em; font: 400 0.86em/1 var(--urdu); font-synthesis: none; }
 

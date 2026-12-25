@@ -6,7 +6,8 @@ test.skip(({ isMobile }) => isMobile, 'The window of a phone keeps its size.');
 
 /** Laptops, half a screen, a tablet and phones, upright and on their side. */
 const WINDOWS = [
-  [1512, 900], [1366, 768], [1024, 640], [960, 950], [768, 1024], [390, 844], [320, 568], [480, 480], [844, 390], [568, 320],
+  [1512, 900], [1366, 768], [1024, 640], [960, 950], [768, 1024], [390, 844], [320, 568], [277, 500], [480, 480], [844, 390],
+  [568, 320],
 ] as const;
 
 /** Which words lie on other words or on the painting, or stick out of the window. */
@@ -25,7 +26,7 @@ const collisions = (page: Page): Promise<readonly string[]> =>
     const whole = (selector: string): readonly DOMRect[] =>
       [...document.querySelectorAll(`#ui ${selector}`)].map((node) => node.getBoundingClientRect());
     const parts: Readonly<Record<string, readonly DOMRect[]>> = {
-      caption: boxes('.caption :is(h2, p)'),
+      caption: boxes('.caption :is(h2, p:not(.sr))'),
       ...(mode === 'work'
         ? { tools: whole('.tools button'), colours: whole('.dab'), close: whole('.close'), painting: whole('.ring') }
         : { menu: whole('.menu :is(a, button)'), painting: whole(mode === 'about' ? '.about-back' : '.ring') }),
@@ -67,6 +68,43 @@ for (const longest of ['title', 'detailOf'] as const) {
     expect(await inEveryWindow(page, 'deck')).toEqual([]);
   });
 }
+
+/** The text size of the browser, which is 16 pixels until someone changes it. */
+const readLarger = async (page: Page, percent: number): Promise<void> => {
+  await page.addStyleTag({ content: `html { font-size: ${0.16 * percent}px; }` });
+  await atRest(page);
+};
+
+for (const percent of [130, 150]) {
+  test(`text at ${percent} % leaves the paintings free, in the windows that have room for both`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const seen: number[] = [];
+    for (const path of ['./', './about/', './work/royal-elephant/', './work/storm-clouds/', './work/maharana-with-a-falcon/']) {
+      await open(page, path);
+      await readLarger(page, percent);
+      for (const [width, height] of WINDOWS) {
+        await page.setViewportSize({ width, height });
+        await atRest(page, 90);
+        if (await page.locator('#stage').isHidden()) continue;
+        seen.push(width);
+        expect(await collisions(page), `${path} at ${width} x ${height}`).toEqual([]);
+      }
+    }
+    // the usual sizes of laptops, tablets and phones are among them
+    expect(seen).toEqual(expect.arrayContaining([1512, 1366, 960, 768, 390]));
+  });
+}
+
+test('text at twice its size gets the plain page on a phone, with the same painting', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, './work/royal-elephant/');
+  await page.addStyleTag({ content: 'html { font-size: 32px; }' });
+  await expect(page.locator('#stage')).toBeHidden();
+  await expect(page.locator('.work[data-slug="royal-elephant"] .label')).toBeVisible();
+  await page.addStyleTag({ content: 'html { font-size: 16px !important; }' });
+  await expect(page.locator('#stage')).toBeVisible();
+});
 
 test('the text about her leaves the menu free in every window', async ({ page }) => {
   await open(page, './about/');

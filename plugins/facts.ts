@@ -7,7 +7,7 @@ import type { Site, WorkFile } from '../src/core/types.ts';
 /** What the sentences draw on. A Work and a WorkFile both fit. */
 export type FactSource = Pick<
   WorkFile,
-  'title' | 'detailOf' | 'date' | 'place' | 'medium' | 'size' | 'standIn'
+  'title' | 'detailOf' | 'date' | 'place' | 'medium' | 'size' | 'standIn' | 'description'
 >;
 
 /** A sentence in which some of the words are a link. */
@@ -65,19 +65,33 @@ export const factsLine = (work: FactSource): string => {
   return [...what, origin, ...matter].join(' ');
 };
 
-/** Null for her own paintings. */
-export const standInSentence = (work: FactSource): LinkedSentence | null => {
+export const plain = ({ before, link, after }: LinkedSentence): string => before + link + after;
+
+/** Null for her own paintings. The museum's number matters only to someone who has come closer. */
+export const standInSentence = (work: FactSource, numbered = true): LinkedSentence | null => {
   if (!work.standIn) return null;
   const { museum, accession, url } = work.standIn;
-  return { before: 'A stand-in from the ', link: `${museum.replace(/^the\s+/i, '')}, ${accession}`, url, after: '.' };
+  const name = museum.replace(/^the\s+/i, '');
+  return { before: 'A stand-in from the ', link: numbered ? `${name}, ${accession}` : name, url, after: '.' };
 };
 
 /** For the browser's tab. A museum painting must never pass for one of hers. */
 export const titleOf = (work: FactSource, name: string): string =>
   work.standIn ? `${work.title}, a stand-in on ${name}’s site` : `${work.title} by ${name}`;
 
-export const altText = (work: FactSource): string =>
-  work.detailOf ? `Detail of ${work.detailOf}` : work.title;
+/** For whoever cannot see it. The people in the rest of a painting have no place in the words about a detail. */
+export const altText = ({ title, description }: FactSource): string =>
+  filled(description) ? sentences(title, description).join(' ') : title;
+
+/**
+ * What a screen reader says when a painting comes to the front: as much as the page shows of it, from the deck or
+ * opened. That one is not hers comes right after the title.
+ */
+export const spokenText = (work: FactSource, opened: boolean): string => {
+  const source = standInSentence(work, opened);
+  const seen = sentences(work.title, source ? plain(source) : undefined, work.description);
+  return [...seen, opened ? factsLine(work) : factsOf(work).origin].join(' ');
+};
 
 /** Accepts "name", "@name" and the address of the profile. */
 const instagramName = (value: string): string =>

@@ -62,6 +62,20 @@ brush marks again. Her two bodies of work, abstracts and Mughal miniatures, are 
   and a painting that is thrown glides on. Pulling the whole painting down, or a tap on the bare page, puts it back.
 - Words and buttons keep clear of cameras and of the bar at the bottom of the screen.
 
+## With the keyboard, and by ear
+- Under the painted page lies the plain one, a list of the same paintings. The keyboard finds the painting in front in
+  it, and an outline around that painting shows where one is. Arrow keys turn, Enter comes closer, + and - go on from
+  there, Escape goes back one step at a time.
+- The keyboard never loses its place: when words are written anew, a filter changes the list or an enlarged painting
+  covers a button, it goes to the same thing in its new form, or to Close.
+- A painting is told as it is seen: from the deck its title, that it is a stand-in, what can be seen in it and where it
+  comes from. Its size and material follow when it is opened.
+
+## Large text
+Whoever reads larger text gets it: the paintings make room for the words, on a phone up to about one and a half times
+the usual size. Where the words would leave next to nothing to a painting, or in a tiny window, the plain page takes
+over, which scrolls, and goes on with the same painting.
+
 ## On paper
 The plain page is printed, one painting to a sheet in its own colour. Of an opened painting only its own sheet.
 

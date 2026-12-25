@@ -50,6 +50,8 @@ export interface WorkFile {
   readonly size?: { readonly width: number; readonly height: number };
   /** One or two sentences by the artist. */
   readonly note?: string;
+  /** What can be seen, for people who cannot see it. */
+  readonly description?: string;
   /** Present while a museum painting stands in for one of hers. */
   readonly standIn?: StandIn;
   /** Part of painting.jpg to show. Default: all of it. */

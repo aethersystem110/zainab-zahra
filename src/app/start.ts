@@ -1,5 +1,5 @@
 import { guessPixelsPerMm, validCalibration } from '../core/measure.ts';
-import { frameOf, type Frame, type Insets } from '../core/layout.ts';
+import type { Frame } from '../core/layout.ts';
 import type { WordSheet } from '../core/name.ts';
 import type { Site, Work } from '../core/types.ts';
 import { listenToKeys } from '../input/keys.ts';
@@ -9,13 +9,13 @@ import type { Gl } from '../render/gl.ts';
 import { roomFor } from '../render/room.ts';
 import { createStage, type Stage } from '../render/stage.ts';
 import { createRouter } from '../router.ts';
-import { make } from '../ui/dom.ts';
 import { createInterface } from '../ui/interface.ts';
 import { createList } from '../ui/list.ts';
 import * as act from './actions.ts';
 import { isLive } from './live.ts';
 import { createMachine, type Machine } from './machine.ts';
 import { startState, type AppState, type Mode } from './state.ts';
+import { frameNow, watchWindow } from './window.ts';
 
 export interface Ingredients {
   readonly site: Site;
@@ -95,11 +95,28 @@ const need = <T extends Element>(selector: string, type: new () => T): T => {
   return node;
 };
 
-/** Back to where the keyboard was. If that was nowhere, it still has to leave the button that goes away. */
-const focusAgain = (place: HTMLElement | null): void => {
-  // the caption is written anew, and the link in it that opened the painting as well
-  const now = place?.matches('[data-open]') ? document.querySelector<HTMLElement>('.caption-text:not(.under) [data-open]') : place;
-  if (now?.isConnected && now !== document.body) now.focus({ preventScroll: true });
+/** Tells whether somebody walks through the page with Tab. Whoever only turns and opens with keys needs no outline. */
+const watchWalking = (): (() => boolean) => {
+  let walks = false;
+  addEventListener('pointerdown', () => { walks = false; }, true);
+  addEventListener('keydown', ({ key }) => { walks ||= key === 'Tab'; }, true);
+  return () => walks;
+};
+
+/**
+ * The place of the keyboard before something opened. The deck may have been turned since, and the painting in the list
+ * and its title go with it. Nothing was open before a shared link, but whoever walks has to stand somewhere.
+ */
+const placeNow = (place: Element | null, inList: HTMLElement | null, walks: boolean): HTMLElement | null => {
+  if (place?.matches('.works *')) return inList;
+  if (place?.matches('[data-open]')) return document.querySelector<HTMLElement>('.caption-text:not(.under) [data-open]');
+  if (place instanceof HTMLElement && place !== document.body && place.isConnected) return place;
+  return walks ? inList : null;
+};
+
+/** If the keyboard goes nowhere, it still has to leave the button that goes away. */
+const focusAgain = (now: HTMLElement | null): void => {
+  if (now) now.focus({ preventScroll: true });
   else if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 };
 
@@ -115,8 +132,11 @@ const connect = (all: Ingredients, machine: Machine, canvas: HTMLCanvasElement):
   const { site, base } = all;
   const main = need('#main', HTMLElement);
   const router = createRouter(machine, site, base);
+  const walks = watchWalking();
   let mode: Mode = machine.state().mode;
-  let returnTo: HTMLElement | null = null;
+  let returnTo: Element | null = null;
+  // the list lies under what is open, also for whoever comes straight to it
+  main.inert = mode !== 'deck';
   const words = need('#ui', HTMLElement);
   const ui = createInterface(words, all, {
     onFilter: (filter) => machine.send((s) => act.pickFilter(s, filter)),
@@ -140,12 +160,12 @@ const connect = (all: Ingredients, machine: Machine, canvas: HTMLCanvasElement):
     const { activeElement } = document;
     router.follow(state);
     ui.show(state, folios);
-    list.show(act.frontWork(state));
+    list.show(act.frontWork(state), state.sequence.set);
     if (state.mode === mode) return;
-    if (mode === 'deck') returnTo = activeElement instanceof HTMLElement ? activeElement : null;
+    if (mode === 'deck') returnTo = activeElement;
     mode = state.mode;
     main.inert = mode !== 'deck';
-    if (mode === 'deck') focusAgain(returnTo);
+    if (mode === 'deck') focusAgain(placeNow(returnTo, list.link(), walks()));
     else ui.focusOpened(state);
   };
   const measure = (): void => {
@@ -176,20 +196,6 @@ const listenToLinks = (machine: Machine): void => {
     e.preventDefault();
   });
 };
-
-/** What the camera and the bars of a phone cover, as app.css knows it. */
-const insetsNow = (): Insets => {
-  const style = getComputedStyle(document.documentElement);
-  const at = (side: keyof Insets): number => Number.parseFloat(style.getPropertyValue(`--safe-${side}`)) || 0;
-  return { top: at('top'), right: at('right'), bottom: at('bottom'), left: at('left') };
-};
-
-/** The canvas always covers the window; its own size is right even while a phone's toolbars move. */
-const frameNow = (canvas: HTMLCanvasElement): Frame =>
-  frameOf(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight, insetsNow());
-
-const sameSize = (a: Frame, b: Frame): boolean =>
-  a.vw === b.vw && a.vh === b.vh && String(Object.values(a.safe)) === String(Object.values(b.safe));
 
 /** How long a device may keep the graphics card to itself while someone is looking. */
 const PATIENCE_MS = 5000;
@@ -223,36 +229,6 @@ const survive = (canvas: HTMLCanvasElement, { lose, build, giveUp }: Survival): 
     build();
   });
   document.addEventListener('visibilitychange', waitForIt);
-};
-
-/** The canvas follows the size of its window, and the sharpness of the screen the window is moved to. */
-const watchWindow = (canvas: HTMLCanvasElement, machine: Machine, fit: () => void): void => {
-  let ratio = devicePixelRatio;
-  const follow = (): void => {
-    const frame = frameNow(canvas);
-    if (canvas.hidden || (sameSize(frame, machine.state().frame) && ratio === devicePixelRatio)) return;
-    ratio = devicePixelRatio;
-    machine.send((s) => act.resize(s, frame));
-    fit();
-    // a new size empties the canvas, and the browser is about to show it
-    machine.redraw();
-  };
-  const watchScreen = (): void => {
-    const same = matchMedia(`(resolution: ${devicePixelRatio}dppx)`);
-    same.addEventListener('change', () => {
-      follow();
-      watchScreen();
-    }, { once: true });
-  };
-  // turned by half, a phone keeps the size of its window, but the camera is on the other side
-  const covered = make('i', { class: 'covered', 'aria-hidden': 'true' });
-  document.body.append(covered);
-  const observer = new ResizeObserver(follow);
-  observer.observe(canvas);
-  observer.observe(covered);
-  watchScreen();
-  const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  motion.addEventListener('change', () => machine.send((s) => ({ ...s, calm: motion.matches })));
 };
 
 export const startApp = (all: Ingredients): Machine => {

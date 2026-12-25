@@ -3,23 +3,32 @@ import sheet from '../assets/words.json';
 import siteFile from '../content/site.json';
 import manifestFile from './generated/manifest.json';
 import './styles/app.css';
-import { setLive } from './app/live.ts';
+import { isLive, setLive } from './app/live.ts';
 import type { Machine } from './app/machine.ts';
 import { listenToPrinter } from './app/paper.ts';
+import { goOnInPlain } from './app/plain.ts';
 import { startApp } from './app/start.ts';
+import { watchRoom } from './app/window.ts';
 import { cardsFor } from './core/cards.ts';
 import type { Manifest, Site } from './core/types.ts';
 import type { WordSheet } from './core/name.ts';
 
-/** In less than this, for instance when someone enlarges the page four times, the plain page reads better. See index.html. */
-const room = matchMedia('(min-width: 300px) and (min-height: 270px)');
-
+/** False in a browser that cannot show the painted page. Nothing brings it back after a failure. */
+let paintable = document.documentElement.hasAttribute('data-paintable');
+/** In a small window, or with very large text, the plain page reads better. index.html guesses the same early on. */
+let roomy = false;
 let machine: Machine | null = null;
 
 /** The page underneath is complete without the painted version. */
-const giveUp = (why: unknown): void => {
-  room.onchange = null;
+const showPlain = (): void => {
+  const wasPainted = isLive();
   setLive(false);
+  if (wasPainted && machine) goOnInPlain(machine.state());
+};
+
+const giveUp = (why: unknown): void => {
+  paintable = false;
+  showPlain();
   console.warn('The painted version could not start, so the plain page is shown.', why);
 };
 
@@ -42,14 +51,17 @@ const start = (): Machine | null => {
   }
 };
 
-const followRoom = (): void => {
-  setLive(room.matches, machine !== null && machine.state().mode !== 'deck');
-  if (room.matches && !machine) machine = start();
+const showBest = (): void => {
+  if (!paintable) return;
+  if (!roomy) return showPlain();
+  setLive(true, machine !== null && machine.state().mode !== 'deck');
+  machine ??= start();
 };
 
-if (document.documentElement.hasAttribute('data-paintable')) {
-  room.onchange = followRoom;
-  followRoom();
-  // after a failure nothing follows the room any more, and the plain page stays
-  listenToPrinter(() => machine?.state() ?? null, () => { if (room.onchange) followRoom(); });
+if (paintable) {
+  watchRoom((now) => {
+    roomy = now;
+    if (roomy !== isLive() || !machine) showBest();
+  });
+  listenToPrinter(() => machine?.state() ?? null, showBest);
 }

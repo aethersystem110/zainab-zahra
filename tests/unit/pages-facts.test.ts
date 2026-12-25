@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { altText, contactLinks, factsLine, factsOf, standInSentence, titleOf } from '../../plugins/facts.ts';
+import { altText, contactLinks, factsLine, factsOf, plain, spokenText, standInSentence, titleOf } from '../../plugins/facts.ts';
 import { detail, hers, standIn } from './pages.fixture.ts';
 
 describe('factsOf', () => {
@@ -53,7 +53,7 @@ describe('factsLine', () => {
 describe('standInSentence', () => {
   const whole = (work: Parameters<typeof standInSentence>[0]): string | null => {
     const s = standInSentence(work);
-    return s && `${s.before}${s.link}${s.after}`;
+    return s && plain(s);
   };
 
   it('names the museum and the number, and links to the museum', () => {
@@ -63,6 +63,10 @@ describe('standInSentence', () => {
 
   it('does not write the article twice', () => {
     expect(whole(detail)).toBe('A stand-in from the Metropolitan Museum of Art, 30.95.174.14.');
+  });
+
+  it('leaves out the number for someone who has not come closer', () => {
+    expect(plain(standInSentence(standIn, false)!)).toBe('A stand-in from the Cleveland Museum of Art.');
   });
 
   it('is absent for her own paintings', () => {
@@ -78,9 +82,31 @@ describe('titleOf', () => {
 });
 
 describe('altText', () => {
-  it('is the title, or names the painting a detail was taken from', () => {
+  it('is the title, and never names people who are only in the rest of the painting', () => {
     expect(altText(standIn)).toBe('Tiger hunt of Ram Singh II');
-    expect(altText(detail)).toBe('Detail of Royal women celebrating Diwali');
+    expect(altText(detail)).toBe('Dark water');
+  });
+
+  it('goes on with what can be seen', () => {
+    expect(altText({ ...detail, description: 'boats lie on a black lake' })).toBe('Dark water. Boats lie on a black lake.');
+    expect(altText({ ...detail, description: ' ' })).toBe('Dark water');
+  });
+});
+
+describe('spokenText', () => {
+  it('says right after the title that a painting is not hers', () => {
+    expect(spokenText(standIn, false)).toBe(
+      'Tiger hunt of Ram Singh II. A stand-in from the Cleveland Museum of Art. Kota, India, about 1830 to 1840.',
+    );
+  });
+
+  it('tells what can be seen before the facts, and all of the facts only of an opened painting', () => {
+    const work = { ...hers, title: 'Night garden', description: 'Moths sit on white flowers.' };
+    expect(spokenText(work, false)).toBe('Night garden. Moths sit on white flowers. Lahore, 2026.');
+    expect(spokenText(work, true)).toBe(
+      'Night garden. Moths sit on white flowers. Lahore, 2026. 120 by 180 mm. Gouache on wasli.',
+    );
+    expect(spokenText(standIn, true)).toContain('Museum of Art, 1991.168. Kota');
   });
 });
 

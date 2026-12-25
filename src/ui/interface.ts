@@ -1,4 +1,4 @@
-import { factsLine } from '../../plugins/facts.ts';
+import { spokenText } from '../../plugins/facts.ts';
 import { frontWork, workInFront } from '../app/actions.ts';
 import { aboutOf, cornerOf, lifeRectOf, pageUnder, type PageUnder } from '../app/scene.ts';
 import { filtersFor, type AppState, type Filter } from '../app/state.ts';
@@ -72,18 +72,18 @@ export const createInterface = (
   host.setAttribute('role', 'region');
   host.setAttribute('aria-label', 'The painting on top');
   host.replaceChildren(
-    ring, home, caption.node, menu.node, palette.node, tools.node, scale, close, card.node, about.node, peek, live,
+    ring, home, close, caption.node, menu.node, palette.node, tools.node, scale, card.node, about.node, peek, live,
   );
   let saying = 0;
   /** The text about her gets the keyboard as soon as it can be seen; a hidden one cannot take it. */
   let awaited = false;
   let before: AppState | null = null;
 
-  /** Tells a screen reader what lies in front, once the deck has come to rest. */
+  /** Tells a screen reader what lies in front, once the deck has come to rest, and more about it once it is opened. */
   const announce = (state: AppState): void => {
     const work = workInFront(state);
     window.clearTimeout(saying);
-    saying = window.setTimeout(() => setText(live, `${work.title}. ${factsLine(work)}`), 350);
+    saying = window.setTimeout(() => setText(live, spokenText(work, state.mode === 'work')), 350);
   };
 
   const showPeek = (state: AppState, folios: readonly FolioDraw[]): void => {
@@ -162,6 +162,14 @@ export const createInterface = (
     card.show(outline, state.life.x);
   };
 
+  /** The keyboard leaves what goes out of sight for something that stays. app.css says with --away what goes. */
+  const keepKeyboard = ({ mode, lifeSize }: AppState): void => {
+    const part = [...host.children].find((child) => child.contains(document.activeElement));
+    if (mode !== 'work' || !part || part === close) return;
+    if (part === card.node && !lifeSize) tools.focusLifeSize();
+    else if (part.hasAttribute('hidden') || getComputedStyle(part).getPropertyValue('--away')) close.focus({ preventScroll: true });
+  };
+
   const show = (state: AppState, folios: readonly FolioDraw[]): void => {
     const under = pageUnder(state, folios, placeOfWords(state.frame, state.mode === 'work'));
     const work = works[workAt(state.sequence, under.slot)]!;
@@ -177,7 +185,9 @@ export const createInterface = (
     showRing(folios);
     showAbout(state, folios);
     showCard(state);
-    if (before && frontWork(before) !== frontWork(state)) announce(state);
+    keepKeyboard(state);
+    const isOpening = state.mode === 'work' && before?.mode !== 'work';
+    if (before && (isOpening || frontWork(before) !== frontWork(state))) announce(state);
     before = state;
   };
 

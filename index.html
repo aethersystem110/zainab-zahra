@@ -12,8 +12,8 @@
         if (new URLSearchParams(location.search).has('plain')) return;
         if (!document.createElement('canvas').getContext('webgl2')) return;
         root.setAttribute('data-paintable', '');
-        // The same windows as in src/main.ts: a smaller one has no room for a painting and its words.
-        root.classList.toggle('live', matchMedia('(min-width: 300px) and (min-height: 270px)').matches);
+        // A smaller window has no room for a painting and its words. src/main.ts looks more closely, see hasRoom.
+        root.classList.toggle('live', matchMedia('(min-width: 260px) and (min-height: 255px)').matches);
         // Nobody may be left with an empty page, so the plain one comes back when the script fails, and
         // while it is still on its way over a slow line. When it does arrive it sets "live" again.
         const comeBack = () => {

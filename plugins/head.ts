@@ -1,6 +1,6 @@
 import { FINE_FROM } from '../src/core/cards.ts';
 import type { Work } from '../src/core/types.ts';
-import { altText, factsLine, standInSentence, titleOf } from './facts.ts';
+import { altText, factsLine, plain, standInSentence, titleOf } from './facts.ts';
 import { el, escapeHtml } from './html.ts';
 import type { Page, PageData } from './page-list.ts';
 import { absolute, local } from './picture.ts';
@@ -21,11 +21,10 @@ const workWords = (work: Work, name: string): Words => {
   const title = titleOf(work, name);
   const origin = standInSentence(work);
   if (!origin) return { title, shared: title, description: `${KINDS[work.kind]} by ${name}. ${factsLine(work)}` };
-  const source = origin.before + origin.link + origin.after;
   return {
     title,
     shared: work.title,
-    description: `A museum painting that stands in on ${name}’s site. It is not her work. ${factsLine(work)} ${source}`,
+    description: `A museum painting that stands in on ${name}’s site. It is not her work. ${factsLine(work)} ${plain(origin)}`,
   };
 };
 

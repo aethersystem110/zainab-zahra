@@ -94,7 +94,7 @@ describe('the head of a work page', () => {
     const html = head('work/dark-water/index.html');
     expect(meta(html, 'og:url')).toBe('https://example.github.io/zainab-zahra/work/dark-water/');
     expect(meta(html, 'og:image')).toBe('https://example.github.io/zainab-zahra/art/dark-water/og.jpg');
-    expect(meta(html, 'og:image:alt')).toContain('Detail of Royal women celebrating Diwali');
+    expect(meta(html, 'og:image:alt')).toBe('The name Zainab Zahra and a museum painting: Dark water');
     expect(meta(html, 'theme-color')).toBe('#33211b');
   });
 });

@@ -15,11 +15,9 @@ const line = (name: string, ...text: readonly string[]): readonly HTMLElement[] 
   text.length ? [make('p', { class: name }, text.join(' '))] : [];
 
 const standIn = (work: Work, opened: boolean): readonly HTMLElement[] => {
-  const sentence = standInSentence(work);
-  if (!sentence || !work.standIn) return [];
-  // the museum's number matters only to someone who has come closer
-  const name = opened ? sentence.link : sentence.link.replace(`, ${work.standIn.accession}`, '');
-  const link = make('a', { href: sentence.url, target: '_blank', rel: 'noopener' }, name);
+  const sentence = standInSentence(work, opened);
+  if (!sentence) return [];
+  const link = make('a', { href: sentence.url, target: '_blank', rel: 'noopener' }, sentence.link);
   return [make('p', { class: 'stand-in' }, sentence.before, link, sentence.after)];
 };
 
@@ -27,7 +25,13 @@ const textOf = (work: Work, href: string, opened: boolean): HTMLElement => {
   const { what, origin, matter } = factsOf(work);
   // from across the room, where it is from is enough; the rest waits until the painting is opened
   const facts = opened
-    ? [...line('origin', ...what, origin), ...line('closer', ...matter), ...line('closer note', ...(work.note ? [work.note] : []))]
+    ? [
+      // the list with the pictures and their descriptions is out of reach now
+      ...line('sr', ...(work.description ? [work.description] : [])),
+      ...line('origin', ...what, origin),
+      ...line('closer', ...matter),
+      ...line('closer note', ...(work.note ? [work.note] : [])),
+    ]
     : line('origin', origin);
   return make(
     'div', { class: 'caption-text' },
@@ -56,8 +60,13 @@ export const createCaption = (): Caption => {
     shown = now;
     const text = textOf(work, href, opened);
     if (moving) text.classList.add('laid');
+    const place = [...(current?.querySelectorAll('a') ?? [])].findIndex((link) => link === document.activeElement);
     node.replaceChildren(...(moving && current ? [wipedAway(current)] : []), text);
     current = text;
+    if (place < 0) return;
+    // the keyboard goes on to the same link of the new text
+    const links = text.querySelectorAll('a');
+    (links[place] ?? links[0])?.focus({ preventScroll: true });
   };
   return { node, show };
 };

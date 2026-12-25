@@ -1,13 +1,9 @@
 import { setLive } from './live.ts';
-import { workInFront } from './actions.ts';
+import { partFor } from './plain.ts';
 import type { AppState } from './state.ts';
 
 /** The part of the plain page that is on the screen. Null for the deck, where all of them are. */
-const openedPart = (state: AppState): HTMLElement | null => {
-  if (state.mode === 'about') return document.querySelector<HTMLElement>('#about');
-  if (state.mode === 'deck') return null;
-  return document.querySelector<HTMLElement>(`.works > [data-slug="${workInFront(state).slug}"]`);
-};
+const openedPart = (state: AppState): HTMLElement | null => (state.mode === 'deck' ? null : partFor(state));
 
 const showOnly = (chosen: HTMLElement | null): void => {
   for (const part of document.querySelectorAll<HTMLElement>('.site, .works > .work, #about')) {

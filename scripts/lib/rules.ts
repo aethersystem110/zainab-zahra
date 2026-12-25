@@ -58,6 +58,7 @@ const workShape = record<WorkFile>(
     medium: text,
     size: record<NonNullable<WorkFile['size']>>({ width: MILLIMETRES, height: MILLIMETRES }),
     note: text,
+    description: text,
     standIn: record<StandIn>(
       { painter: text, museum: text, accession: text, url: webAddress, licence: oneOf('CC0') },
       ['painter'],
@@ -67,7 +68,7 @@ const workShape = record<WorkFile>(
     letters: record<LetterSpots>({ zoom: numberFrom(2, 14), left: spot, right: spot }),
     pigments: listOf(record<Pigment>({ name: text, hex: colour }), 3, 6),
   },
-  ['detailOf', 'place', 'medium', 'size', 'note', 'standIn', 'crop', 'colours', 'letters', 'pigments'],
+  ['detailOf', 'place', 'medium', 'size', 'note', 'description', 'standIn', 'crop', 'colours', 'letters', 'pigments'],
 );
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
