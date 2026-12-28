@@ -16,7 +16,7 @@ const link = (href: string, text: string, current = false): string =>
 
 /** What the style sheet needs to set her name beside the first painting and to fill it with a detail. */
 const nameStyle = (work: Work, base: string): string =>
-  `--aspect:${aspectOf(work)};--letters:url(${local(base, work.files.letters)});${letterStyle(work)}`;
+  `--aspect:${aspectOf(work)};--drop:${work.colours.ink}33;--letters:url(${local(base, work.files.letters)});${letterStyle(work)}`;
 
 /** The first word and the rest, each marked with the half of the letters that fills it. */
 const words = (name: string, sides: readonly [string, string]): string => {

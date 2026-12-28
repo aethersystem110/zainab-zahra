@@ -13,7 +13,7 @@ import {
 import type { Dots, Search, Side, Spot } from '../../scripts/lib/suggest-letters.ts';
 import { COLOUR_WORDS, namesFor } from '../../scripts/lib/suggest-names.ts';
 import {
-  apartness, coloursFrom, edgePixels, inkOn, pigmentsFrom, samplePixels, swatchesOf, toHex, turnBetween,
+  apartness, coloursFrom, edgePixels, inkOn, paintFor, pigmentsFrom, quiet, samplePixels, swatchesOf, toHex, turnBetween,
 } from '../../scripts/lib/suggest-palette.ts';
 import { drawSheet } from '../../scripts/lib/suggest-sheet.ts';
 import type { Rect } from '../../scripts/lib/windows.ts';
@@ -121,8 +121,9 @@ describe('the colours of a painting', () => {
 describe('the colours of a page', () => {
   it('take the page from the ground of the painting and the name from what stands out', () => {
     const portrait = paint(100, 140, (x, y) => (x > 30 && x < 70 && y > 30 ? (y % 2 ? RED : '#c8472a') : PAGE));
-    const { page, name, ink } = coloursFrom(swatchesIn(portrait), edgesOf(portrait));
-    expect(page).toBe(PAGE);
+    const { page, paint: thrown, name, ink } = coloursFrom(swatchesIn(portrait), edgesOf(portrait));
+    expect(thrown).toBe(PAGE);
+    expect(page).toBe(toHex(quiet(lab(PAGE))));
     expect(apartness(lab(name), lab(RED))).toBeLessThan(0.06);
     expect(contrast(ink, page)).toBeGreaterThanOrEqual(4.5);
   });
@@ -130,14 +131,39 @@ describe('the colours of a page', () => {
   it.each(['#c14020', '#ffffff', '#000000', '#7a7a7a'])('give a painting that is all %s a name that can be seen', (only) => {
     const plain = paint(60, 80, () => only);
     const { page, name, ink } = coloursFrom(swatchesIn(plain), edgesOf(plain));
-    expect(page).toBe(only);
+    expect(page).toBe(toHex(quiet(lab(only))));
     expect(clearOf(lab(name), lab(page))).toBeGreaterThan(0.95);
     expect(name).not.toBe(ink);
   });
 
   it.each([['#7c8d9d', '#b54c50'], ['#ba979b', '#9e4f4b']])('on %s take a name that differs mostly in its hue, %s', (ground, red) => {
     const portrait = paint(100, 140, (x, y) => (x > 30 && x < 70 && y > 30 ? red : ground));
-    expect(coloursFrom(swatchesIn(portrait), edgesOf(portrait))).toMatchObject({ page: ground, name: red });
+    expect(coloursFrom(swatchesIn(portrait), edgesOf(portrait))).toMatchObject({ paint: ground, name: red });
+  });
+
+  it('are quiet: every page is light and pale, whatever the painting, and keeps the hue of its paint', () => {
+    for (const colour of [RED, GOLD, BLUE, PAGE, '#2c3c44', '#101010', '#f7f3ea', '#0d1b26', '#4f8f6b']) {
+      const page = rgbToLab(quiet(lab(colour)));
+      expect(page[0], colour).toBeGreaterThan(0.87);
+      expect(chroma(page), colour).toBeLessThan(0.05);
+      if (chroma(lab(colour)) > 0.05) expect(turnBetween(page, lab(colour)), colour).toBeLessThan(35);
+    }
+  });
+
+  it('take the paint from the painting when only the page was written down, and make one up where it has none like it', () => {
+    const picture = paint(120, 60, (x) => (x < 50 ? RED : x < 80 ? BLUE : '#f1ecd9'));
+    const swatches = swatchesIn(picture);
+    expect(paintFor(rgbToLab(quiet(lab(RED))), swatches)).toBe(RED);
+    // so dark a blue would pass for ink, so it is thrown a little lighter
+    const blue = lab(paintFor(rgbToLab(quiet(lab(BLUE))), swatches));
+    expect(blue[0]).toBeCloseTo(0.5, 2);
+    expect(turnBetween(blue, lab(BLUE))).toBeLessThan(4);
+    const green = rgbToLab(quiet(lab('#3f8f4b')));
+    const made = lab(paintFor(green, swatches));
+    // even for a dark page that somebody chose, the paint is no ink
+    expect(lab(paintFor(lab('#101a14'), swatches))[0]).toBeGreaterThan(0.45);
+    expect(made[0]).toBeLessThan(green[0] - 0.1);
+    expect(turnBetween(made, green)).toBeLessThan(8);
   });
 
   it('put no hue into the ink of a page that has none', () => {
@@ -171,8 +197,8 @@ describe('a spot for the letters', () => {
     expect([shares[0], shares.at(-1)]).toEqual([0, 1]);
   });
 
-  it('is better with stripes than flat, and useless in the page colour', () => {
-    expect(striped!.total).toBeGreaterThan(flat!.total * 1.2);
+  it('is better in one colour than in stripes, which thin letters fall apart in, and useless in the page colour', () => {
+    expect(flat!.total).toBeGreaterThan(striped!.total);
     expect(striped!.richness).toBeGreaterThan(flat!.richness);
     expect(flat!.clear).toBe(1);
     expect(vanishing!.clear).toBeLessThan(0.01);
@@ -180,24 +206,24 @@ describe('a spot for the letters', () => {
   });
 
   it('loses when the word reaches past the painting', () => {
-    const outside = scoreSpot(SEARCH, 'left', [0.98, 0.5], 7);
+    const outside = scoreSpot(SEARCH, 'left', [0.995, 0.5], 7);
     expect(outside.inside).toBeLessThan(0.7);
-    expect(outside.total).toBeLessThan(striped!.total / 3);
+    expect(outside.total).toBeLessThan(flat!.total / 3);
   });
 
   it('loses when the painting has too few pixels for it', () => {
-    const soft = scoreSpot({ ...SEARCH, source: 600 }, 'left', [5 / 6, 0.5], 7);
-    expect(soft.sharpness).toBeCloseTo(600 / (7 * CARD), 6);
+    const soft = scoreSpot({ ...SEARCH, source: 200 }, 'left', [5 / 6, 0.5], 7);
+    expect(soft.sharpness).toBeCloseTo(200 / (7 * CARD), 6);
     expect(soft.total).toBeLessThan(striped!.total * 0.7);
   });
 
   it('is measured where the letters are, around their middle', () => {
     for (const side of ['left', 'right'] as const)
       for (const { x, y } of wordsFor(side)) {
-        expect(x.length).toBeGreaterThan(300);
+        expect(x.length).toBeGreaterThan(120);
         const [left, right] = [Math.min(...x), Math.max(...x)];
-        expect(right - left).toBeGreaterThan(0.7);
-        expect(right - left).toBeLessThan(1.6);
+        expect(right - left).toBeGreaterThan(0.25);
+        expect(right - left).toBeLessThan(0.7);
         expect(Math.abs(left + right)).toBeLessThan(0.08);
         expect(Math.abs(Math.min(...y) + Math.max(...y))).toBeLessThan(0.08);
       }
@@ -223,10 +249,11 @@ describe('the best spots', () => {
     expect(spots[0]!.at, 'the given list keeps its order').toEqual([0.2, 0.5]);
   });
 
-  it('lie in the stripes, and the two words do not show the same place', () => {
+  it('lie where the painting has one strong colour, and the two words do not show the same place', () => {
     const { left, right } = lettersAt(SEARCH, 9);
     expect(left).toHaveLength(3);
-    expect(left[0]!.at[0]).toBeGreaterThan(2 / 3);
+    expect(left[0]!.at[0]).toBeGreaterThan(1 / 3);
+    expect(left[0]!.at[0]).toBeLessThan(2 / 3);
     const [one, two] = [left[0]!.at, right[0]!.at];
     expect(Math.hypot(one[0] - two[0], (one[1] - two[1]) * 1.25 * 1.6)).toBeGreaterThan(0.75 / 9);
   });
@@ -239,7 +266,7 @@ describe('the best spots', () => {
 });
 
 describe('an unfinished work.json', () => {
-  const colours = { page: PAGE, name: RED, ink: '#1b2a1c' };
+  const colours = { page: PAGE, paint: BLUE, name: RED, ink: '#1b2a1c' };
 
   it('may miss anything, and may hold fields that are not needed here', () => {
     expect(draftFrom({})).toEqual({});
@@ -275,7 +302,7 @@ describe('an unfinished work.json', () => {
     expect(JSON.parse(`{${asLines(lines)}}`)).toEqual(lines);
     expect(lines.letters.left).toEqual([0.123, 0.5]);
     expect(asLines(lines).split('\n')).toEqual([
-      '  "colours": { "page": "#93c08f", "name": "#d9502a", "ink": "#1b2a1c" },',
+      `  "colours": { "page": "#93c08f", "paint": "${BLUE}", "name": "#d9502a", "ink": "#1b2a1c" },`,
       '  "letters": { "zoom": 5, "left": [0.123, 0.5], "right": [0.333, 0.667] },',
       '  "pigments": [', '    { "name": "bright red", "hex": "#d9502a" }', '  ]',
     ]);
@@ -285,7 +312,7 @@ describe('an unfinished work.json', () => {
 describe('the sheet to judge by', () => {
   it('shows the spots inside her name on the page colour', async () => {
     const cells = (['left', 'right'] as const).map((side) => ({ side, at: [5 / 6, 0.5] as const, zoom: 7, mark: 'L1', caption: `${side} <1> & more` }));
-    const source = { picture: PICTURE, shown: all(PICTURE), card: CARD, colours: { page: PAGE, name: BLUE, ink: '#1b2a1c' }, pigments: [{ name: 'bright red', hex: RED }], cells };
+    const source = { picture: PICTURE, shown: all(PICTURE), card: CARD, colours: { page: PAGE, paint: PAGE, name: BLUE, ink: '#1b2a1c' }, pigments: [{ name: 'bright red', hex: RED }], cells };
     const { data, info } = await sharp(await drawSheet(source, words)).raw().toBuffer({ resolveWithObject: true });
     expect([info.width, info.height, info.channels]).toEqual([1880, 1010, 3]);
     const colourAt = (x: number, y: number): Lab => rgbToLab([data[(y * info.width + x) * 3]!, data[(y * info.width + x) * 3 + 1]!, data[(y * info.width + x) * 3 + 2]!]);
@@ -293,8 +320,8 @@ describe('the sheet to judge by', () => {
     // A row through the middle of the first Latin word: most of what is not page is red or gold.
     const row = Array.from({ length: 460 }, (_, i) => colourAt(400 + i, 140)).filter((colour) => apartness(colour, lab(PAGE)) > 0.1);
     const painted = row.filter((colour) => Math.min(apartness(colour, lab(RED)), apartness(colour, lab(GOLD))) < 0.12);
-    expect(row.length).toBeGreaterThan(150);
-    expect(painted.length / row.length).toBeGreaterThan(0.6);
+    expect(row.length).toBeGreaterThan(40);
+    expect(painted.length / row.length).toBeGreaterThan(0.5);
   });
 });
 

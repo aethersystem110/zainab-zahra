@@ -59,6 +59,7 @@ const drawFolio = (kit: Kit, folio: FolioPaint, frame: Frame, cut: Line): void =
   const relative = (r: Rect): [number, number, number, number] => [r.x - cx, r.y - cy, r.x + r.w - cx, r.y + r.h - cy];
   gl.uniform4f(at['uQuad']!, cx, cy, w, h);
   gl.uniform2f(at['uCut']!, ...cut);
+  gl.uniform2f(at['uSides']!, ...pose.sides);
   gl.uniform4f(at['uPaper']!, ...relative(pose.paper));
   gl.uniform4f(at['uPicture']!, ...relative(pose.picture));
   gl.uniform2f(at['uTilt']!, ...pose.tilt);

@@ -1,0 +1,16 @@
+{
+  "title": "Hypnosis",
+  "date": "2026",
+  "medium": "gouache on wasli",
+  "dimensions": "10.4” x 8”",
+  "size": { "width": 203, "height": 254 },
+  "description": "A white teacup seen from above, on a ribbed saucer, with a last pool of amber tea in it. Two dark red shapes, like fingertips, come in at the right edge.",
+  "colours": { "page": "#efe0d8", "paint": "#b3602a", "name": "#a95011", "ink": "#3a1d13" },
+  "letters": { "zoom": 6, "left": [0.403, 0.544], "right": [0.542, 0.5] },
+  "pigments": [
+    { "name": "red brown", "hex": "#963a0b" },
+    { "name": "beige", "hex": "#dbcdb0" },
+    { "name": "orange", "hex": "#d07700" },
+    { "name": "wine red", "hex": "#68312c" }
+  ]
+}

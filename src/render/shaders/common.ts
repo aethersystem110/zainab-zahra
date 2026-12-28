@@ -1,3 +1,9 @@
+import { parseHex } from '../../core/colour.ts';
+import { WASLI } from '../../core/paper.ts';
+
+/** A colour as the shaders write it. */
+const glsl = (hex: string): string => `vec3(${parseHex(hex).map((v) => v.toFixed(4)).join(', ')})`;
+
 /** Shared by all programs: random numbers and smooth noise read from one small texture. */
 export const COMMON = `#version 300 es
 precision highp float;
@@ -29,6 +35,53 @@ void main() {
   vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
   v = p;
   gl_Position = vec4(p * 2. - 1., 0, 1);
+}`;
+
+/** A colour as it lies on wasli. rough: what PAPER_FS says about the place. */
+export const ON_PAPER = `
+uniform sampler2D uRough;
+const vec3 WASLI = ${glsl(WASLI)};
+float toothOf(vec4 rough) { return (rough.r - .5) * 2.8; }
+// it is a thin wash: a little stronger in some places, and in others the paper shows through; the stronger the colour,
+// the more even it lies, like gouache
+vec3 onPaper(vec3 colour, vec4 rough) {
+  float t = toothOf(rough), cloud = rough.g - .5, chalk = rough.b;
+  vec3 off = colour - WASLI;
+  vec3 c = WASLI + off * (1. + (.36 * cloud + .12 * t - .16 * chalk) / (1. + 3. * length(off)));
+  return c * (1. + .036 * t + .016 * cloud + .007 * chalk) * (1. - .15 * rough.a);
+}
+`;
+
+/**
+ * Wasli: sheets of paper pasted together, rubbed with chalk and polished with a stone. It has a fine tooth, chalk that
+ * stays in it in patches, a few fibres that lie in no order, and a speck here and there. It is drawn once for each size
+ * of the window, because the paper does not move: tooth in red, clouds in green, chalk in blue, specks in alpha.
+ */
+export const PAPER_FS = `${COMMON}
+in vec2 v;
+out vec4 o;
+uniform vec2 uRes;                         // CSS pixels
+float tooth(vec2 p) {
+  float grain = (noise(p * 1.13) - .5) * .8 + (noise(p * .47 + 31.) - .5) * .9;
+  // the fibres turn from place to place, or they would look woven
+  float way = 9.4 * noise(p / 47. + 5.);
+  return grain + (noise(rot(way) * p * vec2(.09, .5) + 77.) - .5) * .5;
+}
+float chalk(vec2 p) {
+  return smoothstep(.42, .78, noise(p / 31. + 19.) * .5 + noise(p / 12. + 7.) * .32 + noise(p / 4.7) * .18);
+}
+float specks(vec2 p) {
+  vec2 cell = floor(p / 74.);
+  vec4 h = rnd(cell, 5.);
+  if (h.w < .72) return 0.;
+  vec2 q = rot(h.z * 6.28) * (p - (cell + .15 + .7 * h.xy) * 74.);
+  // most are dust, a few are short hairs
+  float d = h.w > .95 ? length(vec2(max(abs(q.x) - 4.5, 0.), q.y + .02 * q.x * q.x - .3)) - .35 : length(q) - .45 - .5 * h.z;
+  return (1. - smoothstep(-.4, .7, d)) * (.35 + .5 * h.z);
+}
+void main() {
+  vec2 p = vec2(v.x, 1. - v.y) * uRes;
+  o = vec4(tooth(p) / 2.8 + .5, noise(p / 83. + 11.) * .55 + noise(p / 211. + 3.) * .45, chalk(p), specks(p));
 }`;
 
 /** Paints a picture as overlapping brush dabs that follow its forms. */

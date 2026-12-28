@@ -33,7 +33,7 @@ test('a painting that was opened from the list and left again stays in front, wi
 });
 
 test('a shared link to a painting starts at that painting, and leaves it for the same one in the deck', async ({ page }) => {
-  await open(page, './work/crossed-maces/');
+  await open(page, './work/reverb/');
   // the list under the page would come first, with paintings that cannot be seen
   await expect(page.locator('#main')).toHaveJSProperty('inert', true);
   await press(page, 'Tab');
@@ -48,7 +48,7 @@ test('a shared link to a painting starts at that painting, and leaves it for the
 });
 
 test('whoever only turns, opens and closes with keys sees no outline around the painting', async ({ page }) => {
-  await open(page, './work/crossed-maces/');
+  await open(page, './work/reverb/');
   await press(page, 'ArrowRight', 'Escape');
   await expect(page.locator('#ui .ring')).toBeHidden();
   await press(page, 'Enter', 'Escape');
@@ -68,13 +68,10 @@ test('the keyboard goes from Close to the title, and through everything else bef
 
 test('the keyboard keeps its place when the words there are written anew', async ({ page }) => {
   await open(page);
-  const [heading, museum] = [page.locator('#ui .caption-text:not(.under) h2 a'), page.locator('#ui .caption-text:not(.under) .stand-in a')];
+  const heading = page.locator('#ui .caption-text:not(.under) h2 a');
   await tabTo(page, '#ui .caption h2 a');
   await press(page, 'ArrowRight');
   await expect(heading).toBeFocused();
-  await press(page, 'Tab', 'ArrowRight');
-  await expect(museum).toBeFocused();
-  await heading.focus();
   await press(page, 'Enter');
   await tabTo(page, '#ui .dab:nth-of-type(3)');
   await press(page, 'ArrowRight');
@@ -103,25 +100,14 @@ test('the keyboard goes back to Life size when the bank card is put away', async
   await expect(page.getByRole('button', { name: 'Life size' })).toBeFocused();
 });
 
-test('whoever listens is told that a painting is not hers, and hears only of the paintings of the choice', async ({ page }) => {
+test('whoever listens hears the title as she writes it and what can be seen, and size and material once it is opened', async ({ page }) => {
   await open(page);
-  const items = page.locator('.works').getByRole('listitem');
-  const all = await items.count();
   await notch(page);
-  await expect(page.locator('#ui [aria-live]')).toContainText(/^Two golden maces\. Not her work\. /);
-  await expect(page.locator('#ui [aria-live]')).toContainText('cross on a red ground');
-  await expect(page.locator('#ui [aria-live]')).not.toContainText('Gum tempera');
+  const live = page.locator('#ui [aria-live]');
+  await expect(live).toContainText(/^reverb\. Five yellow rails cross a dark ground/);
+  await expect(live).not.toContainText('gouache');
   await press(page, 'Enter');
-  await expect(page.locator('#ui [aria-live]')).toContainText('Gum tempera');
-  await press(page, 'Escape');
-  for (const [name, kind] of [['Abstracts', 'abstract'], ['Miniatures', 'miniature']] as const) {
-    await page.getByRole('button', { name }).click();
-    await atRest(page);
-    expect(await items.count()).toBe(await page.locator(`.works .work[data-kind="${kind}"]`).count());
-  }
-  await page.getByRole('button', { name: 'All' }).click();
-  await atRest(page);
-  expect(await items.count()).toBe(all);
+  await expect(live).toContainText('8.5” x 6.5”, gouache on wasli.');
 });
 
 test('someone who enlarges the page until the plain one appears still has the same painting before them', async ({ page }) => {
@@ -137,7 +123,7 @@ test('someone who enlarges the page until the plain one appears still has the sa
 test.describe('with motion', () => {
   test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
-  for (const slug of ['royal-elephant', 'noblewoman-at-a-window']) {
+  for (const slug of ['cottonmouth', 'guile']) {
     test(`the keyboard stays on Life size while ${slug} shrinks again`, async ({ page }) => {
       await open(page, `./work/${slug}/`);
       const lifeSize = page.getByRole('button', { name: 'Life size' });

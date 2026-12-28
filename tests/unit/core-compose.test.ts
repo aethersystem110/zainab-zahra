@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { composeFolios, detailFor, folioUnder, lowered, scriptOf, type FolioDraw } from '../../src/core/compose.ts';
 import { deckAt, depthOf, goTo, tickDeck, turn, type Deck } from '../../src/core/deck.ts';
-import { frameOf, openedPicture } from '../../src/core/layout.ts';
+import { frameOf, mountedAt, openedPicture, RULED, UNITS, widthOf } from '../../src/core/layout.ts';
 import { refilter, sequenceOf } from '../../src/core/sequence.ts';
 import {
   allFinite, anyStep, ASPECTS, between, failing, FRAMES, LAPTOP, liesIn, nameOf, pieceOf, poseWith, scrollBy, seeded, upTo,
@@ -224,13 +224,66 @@ describe('the margin of the folio in front', () => {
   };
 
   it('is the page itself once the page has its colour, so only the ruled lines are left of it', () => {
-    expect(marginAt({})).toBeCloseTo((14 * LAPTOP.folio.w) / 360, 6);
+    expect(marginAt({})).toBeCloseTo((2 * RULED * LAPTOP.folio.w) / UNITS, 6);
   });
 
   it('is paper as long as the page still has another colour, or the deck is just arriving', () => {
-    const paper = LAPTOP.folio.w;
+    const paper = LAPTOP.folio.w * widthOf(LAPTOP, ASPECTS[0]);
     expect(frontOf(composeFolios(poseWith({ ground: { from: 1, to: 1, f: 0 } }))).paper.w).toBeCloseTo(paper, 6);
     expect(frontOf(composeFolios(poseWith({ intro: 0.5 }))).paper.w).toBeCloseTo(paper, 6);
+  });
+});
+
+describe('a painting that lies', () => {
+  const aspect = 6.5 / 8.5;
+  const pieces = Array.from({ length: 14 }, () => ({ ...poseWith().pieces[0]!, aspect }));
+  const at = (x: number): Deck => ({ ...deckAt(0), pos: { x, v: 0 }, tails: deckAt(x).tails });
+
+  it('is as large in front as one that stands, and hangs in the middle of its place', () => {
+    const [lying, standing] = [mountedAt(LAPTOP, aspect), mountedAt(LAPTOP, 1 / aspect)];
+    expect(lying.w).toBeCloseTo(standing.h, 6);
+    expect(lying.h).toBeCloseTo(standing.w, 6);
+    expect(lying.y + lying.h / 2).toBeCloseTo(standing.y + standing.h / 2, 6);
+    expect(frontOf(composeFolios(poseWith({ pieces }))).picture).toEqual(expect.objectContaining({ w: expect.closeTo(lying.w, 6), y: expect.closeTo(lying.y, 6) }));
+  });
+
+  it('takes the width of a tablet too, and on a phone as much as there is', () => {
+    const [tablet, phone] = [frameOf(820, 1180), frameOf(390, 844)];
+    expect(mountedAt(tablet, aspect).w).toBeGreaterThan(1.25 * mountedAt(tablet, 1 / aspect).w);
+    expect(mountedAt(phone, aspect).w).toBeCloseTo(0.9 * 390, 6);
+  });
+
+  it('keeps its sides when it arrives behind a narrower sheet, and hides behind the page once that one lies in front', () => {
+    const standing = { ...poseWith().pieces[0]!, aspect: 8.5 / 6.5 };
+    const mixed = pieces.map((piece, i) => (i === 1 ? piece : standing));
+    for (const frame of [LAPTOP, frameOf(1200, 900), frameOf(820, 1180)]) {
+      const onTheWay = composeFolios(poseWith({ frame, pieces: mixed, deck: at(0.68) })).find((f) => f.slot === 1)!;
+      expect(onTheWay.bottom).not.toBeNull();
+      expect(onTheWay.sides[0]).toBeGreaterThan(onTheWay.paper.x);
+      expect(onTheWay.sides[1]).toBeLessThan(onTheWay.paper.x + onTheWay.paper.w);
+      expect(onTheWay.visible).toBe(1);
+    }
+    for (const frame of FRAMES) {
+      for (const aspect of ASPECTS) {
+        const behind = composeFolios(poseWith({ frame, pieces: pieces.map((piece) => ({ ...piece, aspect })) })).find((f) => f.slot === 1)!;
+        expect(behind.bottom).not.toBeNull();
+        expect(behind.sides[0]).toBeLessThanOrEqual(behind.paper.x);
+        expect(behind.sides[1]).toBeGreaterThanOrEqual(behind.paper.x + behind.paper.w);
+      }
+    }
+  });
+
+  it('is found where it shows beside the sheet that leaves', () => {
+    const standing = { ...poseWith().pieces[0]!, aspect: 8.5 / 6.5 };
+    const folios = composeFolios(poseWith({ frame: frameOf(1200, 900), pieces: pieces.map((piece, i) => (i === 1 ? piece : standing)), deck: at(0.68) }));
+    const { paper, bottom } = folios.find((f) => f.slot === 1)!;
+    expect(folioUnder(folios, paper.x + 2, bottom! + 20)).toMatchObject({ folio: { slot: 1 } });
+  });
+
+  it('waits in the pile at the width of the others, and grows as it comes forward', () => {
+    const widths = [0, 0.25, 0.5, 0.75, 1].map((x) => composeFolios(poseWith({ pieces, deck: at(x) })).find((f) => f.slot === 1)!.picture.w);
+    widths.slice(1).forEach((w, i) => expect(w).toBeGreaterThan(widths[i]!));
+    expect(widths[0]).toBeLessThan(LAPTOP.folio.w);
   });
 });
 

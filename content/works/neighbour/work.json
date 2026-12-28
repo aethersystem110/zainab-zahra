@@ -1,0 +1,16 @@
+{
+  "title": "Neighbour",
+  "date": "2026",
+  "medium": "gouache and watercolour on wasli",
+  "dimensions": "8.5” x 6.5”",
+  "size": { "width": 165, "height": 216 },
+  "description": "Layers of thin green wash show posts, panes and slanting shadows, one behind the other. Two rose-beige rails run across in front.",
+  "colours": { "page": "#efe4d9", "paint": "#cda488", "name": "#93977c", "ink": "#2c3329" },
+  "letters": { "zoom": 6, "left": [0.708, 0.883], "right": [0.708, 0.564] },
+  "pigments": [
+    { "name": "grey brown", "hex": "#7f7753" },
+    { "name": "pale grey", "hex": "#c8c9aa" },
+    { "name": "dull yellow", "hex": "#a5a17e" },
+    { "name": "dull green", "hex": "#665c39" }
+  ]
+}

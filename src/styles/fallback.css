@@ -10,6 +10,13 @@
   font-display: swap;
 }
 
+/* the letters of her name: Ortica Light with the slanted dot of Urdu, see scripts/make-name-font.py */
+@font-face {
+  font-family: 'Zainab Name';
+  src: url('/fonts/zainab.woff2') format('woff2');
+  font-display: swap;
+}
+
 @font-face {
   font-family: 'Anek Latin';
   src: url('/fonts/anek-latin.woff2') format('woff2');
@@ -19,6 +26,7 @@
 
 :root {
   --title: Savate, 'Trebuchet MS', sans-serif;
+  --her-name: 'Zainab Name', 'Iowan Old Style', Georgia, serif;
   --text: 'Anek Latin', 'Segoe UI', system-ui, sans-serif;
   --urdu: 'Noto Nastaliq Urdu', 'Urdu Typesetting', 'Noto Naskh Arabic', 'Geeza Pro', serif;
   --edge: clamp(18px, 2.5vw, 44px);
@@ -70,12 +78,15 @@ html:not(.live) {
   & body {
     /* the same on both sides, also beside the camera of a phone that lies on its side */
     --side: max(var(--edge), env(safe-area-inset-left), env(safe-area-inset-right));
+    /* wasli, as the painted page draws it */
+    --paper: url('./paper.webp');
     /* the size of her name in a small line, the height of the row below it, and that of the head of the page */
-    --type: min(clamp(1.5rem, 1.15rem + 0.75vw, 2.1rem), (100vw - 2 * var(--side)) / 5.96);
+    --type: min(clamp(1.6rem, 1.2rem + 0.8vw, 2.3rem), (100vw - 2 * var(--side)) / 7.4);
     --row: 0rem;
     --head: calc(var(--edge) + 3.9rem + var(--row));
     margin: 0;
-    background: var(--page);
+    background: var(--page) var(--paper);
+    background-blend-mode: multiply;
     color: var(--ink);
     font: 440 clamp(1rem, 0.85rem + 0.14vw, 1.15rem) / 1.38 var(--text);
     /* on paper the pages keep their colours, and her name its picture */
@@ -114,8 +125,9 @@ html:not(.live) {
 
   /* it is made to fit its line, so it does not grow with the text of someone who reads larger */
   & .name { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-  & .name a { font: 820 var(--type) / 1.5 var(--title); white-space: nowrap; text-decoration: none; }
-  & .name [lang] { margin-inline-start: 0.15em; font: 400 0.86em/1 var(--urdu); font-synthesis: none; }
+  /* small letters, as she writes most of her titles; whoever listens still hears a name */
+  & .name a { font: 400 var(--type) / 1.4 var(--her-name); white-space: nowrap; text-decoration: none; text-transform: lowercase; }
+  & .name [lang] { margin-inline-start: 0.3em; font: 400 0.8em/1 var(--urdu); font-synthesis: none; }
 
   & nav { display: grid; align-content: start; font-size: 1.0625rem; }
   & nav a { padding-block: 0.2rem; text-decoration: none; }
@@ -124,9 +136,9 @@ html:not(.live) {
   /* ---- the ruled lines of an album page, from the middle outwards: ink, colour, ink ---- */
 
   & :is(.site, .work, .about) {
-    --hair: max(1px, var(--w) / 365);
-    --gap: max(2px, var(--w) / 215);
-    --band: max(2px, var(--w) / 140);
+    --hair: max(1px, var(--w) / 480);
+    --gap: max(2px, var(--w) / 285);
+    --band: max(2px, var(--w) / 190);
     /* how far they reach beyond the picture */
     --rules: calc(2 * var(--hair) + 2 * var(--gap) + var(--band));
   }
@@ -156,7 +168,8 @@ html:not(.live) {
     row-gap: 1.1rem;
     min-height: calc(100 * var(--vh));
     padding: var(--edge) var(--side);
-    background: var(--page);
+    background: var(--page) var(--paper);
+    background-blend-mode: multiply;
     color: var(--ink);
     scroll-snap-align: start;
     break-inside: avoid;
@@ -219,34 +232,31 @@ html:not(.live) {
   /* ---- the first page and the one about her: the name as large as it gets ---- */
 
   & :is([data-route='deck'], [data-route='about']) {
-    /* it fills the width of a narrow window, where 5.96 is its length at a type size of 1, but not a low one */
-    --size: min((100vw - 2 * var(--side)) / 5.96, 24 * var(--vh));
-    --head: calc(var(--edge) + var(--size) * 3.05 + var(--row));
+    /* 5.55 is its length at a type size of 1; it leaves air at the sides of a narrow window, and most of it to the paintings */
+    --size: min((100vw - 2 * var(--side)) / 6.6, 13 * var(--vh), 7rem);
+    --head: calc(var(--edge) + var(--size) * 2.9 + var(--row));
 
     & .site { display: block; }
 
     & .name a {
-      --line: max(1px, var(--size) / 110);
       display: grid;
       grid-template-columns: auto auto;
       /* the gap is for a wider font, where nothing would be left between the words */
-      gap: 0 0.11em;
-      justify-content: space-between;
+      gap: 0 0.26em;
+      justify-content: start;
       padding-top: 0.06em;
-      font: 820 var(--size) / 0.86 var(--title);
-      filter: drop-shadow(var(--line) 0 var(--ink)) drop-shadow(calc(-1 * var(--line)) 0 var(--ink))
-        drop-shadow(0 var(--line) var(--ink)) drop-shadow(0 calc(-1 * var(--line)) var(--ink));
+      font: 400 var(--size) / 0.95 var(--her-name);
     }
 
-    & .name [lang] { grid-column: 1 / -1; display: flex; gap: 0.18em; margin: 0; font: 700 1.05em/1.5 var(--urdu); }
+    & .name [lang] { grid-column: 1 / -1; display: flex; gap: 0.24em; margin: 0; font: 400 0.92em/1.6 var(--urdu); }
 
     /* Gulzar: letters filled with an enlarged detail of the first painting. The spot that was chosen for a word
        lies in the middle of it, and the painting is as much larger than the word as in the painted version.
-       The flat layer below is the colour of her name, for the time before the picture is there.
+       The layer above puts a drop of ink into it, so that thin letters can be read. The flat one below is the ink itself, for the time before the picture is there.
        --middle is the way from the middle of the box to the middle of the letters. */
     & .name :is(.left, .right) {
       --middle: -0.25em;
-      --enlarged: calc(4.1 * var(--size));
+      --enlarged: calc(5.1 * var(--size));
       --width: calc(var(--wide) * var(--enlarged));
       --height: calc(var(--high) * var(--enlarged));
       /* room for the tails of the Urdu letters: paint outside the box would be cut off */
@@ -254,9 +264,10 @@ html:not(.live) {
       padding: 0.3em 0.15em 0.8em;
       color: transparent;
       background:
+        linear-gradient(var(--drop) 0 0),
         var(--letters) calc(50% + (0.5 - var(--x)) * var(--width))
           calc(50% + var(--middle) + (0.5 - var(--y)) * var(--height)) / var(--width) var(--height) no-repeat,
-        linear-gradient(var(--name) 0 0);
+        linear-gradient(var(--ink) 0 0);
       -webkit-background-clip: text;
       background-clip: text;
 
@@ -302,15 +313,15 @@ html:not(.live) {
   html:not(.live) {
     & .site, & .work, & .works:first-child > .work:first-child {
       --words: min(23vw, 27rem);
-      --w: min(44vw, 78 * var(--vh) / var(--aspect));
+      --w: min(46vw, 82 * var(--vh) / var(--aspect));
       --h: calc(var(--w) * var(--aspect));
       /* from the edge of the window to the outer line */
       --top: calc(50 * var(--vh) - var(--h) / 2 - var(--rules));
       /* her large name: as wide as the space beside the painting, and smaller in a low window, for the words below it */
       --size: min(
-        ((100vw - var(--w)) / 2 - var(--side) - 3.6vw) / 3.07,
-        19 * var(--vh),
-        (78 * var(--vh) - 11rem) / 2.6
+        ((100vw - var(--w)) / 2 - var(--side) - 3.6vw) / 3.2,
+        11.5 * var(--vh),
+        (78 * var(--vh) - 11rem) / 2.8
       );
     }
 
@@ -373,7 +384,7 @@ html:not(.live) {
     & :is([data-route='deck'], [data-route='about']) {
       & .site { height: calc(100 * var(--vh)); pointer-events: none; }
       & .name { position: absolute; inset: calc(var(--top) - var(--size) * 0.09) var(--side) auto; }
-      & .name [lang] { justify-content: space-between; }
+      & .name a, & .name [lang] { justify-content: space-between; }
       & :is(nav, .left, .right) { pointer-events: auto; }
       /* level with the lower edge of the painting, or below her name when the painting is a very wide one */
       & nav {

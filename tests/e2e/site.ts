@@ -47,17 +47,26 @@ export const title = (page: Page): Promise<string | null> => page.locator('#ui .
 export const pageColour = (page: Page): Promise<string> =>
   page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
-/** The colour the canvas shows in the top left corner, where only the page is. */
-export const paintedColour = async (page: Page): Promise<string> => {
-  const picture = await page.screenshot({ clip: { x: 2, y: 2, width: 1, height: 1 }, type: 'png' });
-  return page.evaluate(async (data) => {
+/**
+ * How far the canvas is from the colour of the page, in steps of 255, near the left edge where only the page is. Paper is
+ * rough, so many of its dots are counted together.
+ */
+export const offPage = async (page: Page): Promise<number> => {
+  const side = 64;
+  const picture = await page.screenshot({ clip: { x: 2, y: 2, width: side, height: side }, type: 'png' });
+  return page.evaluate(async ([data, size]) => {
     const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
-    const pen = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d')!;
-    pen.drawImage(bitmap, 0, 0);
-    const [r, g, b] = pen.getImageData(0, 0, 1, 1).data;
-    return `rgb(${r}, ${g}, ${b})`;
-  }, picture.toString('base64'));
+    const pen = Object.assign(document.createElement('canvas'), { width: size, height: size }).getContext('2d')!;
+    pen.drawImage(bitmap, 0, 0, size, size);
+    const dots = pen.getImageData(0, 0, size, size).data;
+    const wanted = getComputedStyle(document.body).backgroundColor.match(/\d+/g)!.map(Number);
+    const seen = [0, 1, 2].map((part) => dots.reduce((sum, value, i) => (i % 4 === part ? sum + value : sum), 0) / (size * size));
+    return Math.max(...seen.map((value, i) => Math.abs(value - wanted[i]!)));
+  }, [picture.toString('base64'), side] as const);
 };
+
+/** Farther off than this, the page has another colour. */
+export const ROUGH = 9;
 
 /** One click of a mouse wheel over the page. */
 export const notch = async (page: Page, by = 1): Promise<void> => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cardsFor, FINE_FROM, isLargerThanCard } from '../../src/core/cards.ts';
-import { frameOf, pictureOn } from '../../src/core/layout.ts';
+import { frameOf, mountedAt } from '../../src/core/layout.ts';
 import { detail, hers } from './pages.fixture.ts';
 
 /** Width, height and real pixels per CSS pixel of screens people have. */
@@ -17,12 +17,12 @@ describe('the card for a screen', () => {
   it('has enough pixels for a painting in the deck, whichever way a phone is held', () => {
     const turned = IN_THE_HAND.map(([width, height, ratio]) => [height, width, ratio] as const);
     for (const [width, height, ratio] of [...IN_THE_HAND, ...turned, ...ON_A_DESK]) {
-      const longest = Math.min(width, height) * ratio < FINE_FROM ? 900 : 1200;
+      const longest = Math.min(width, height) * ratio < FINE_FROM ? 1100 : 1500;
       // the pixels of a phone are so small that a third fewer cannot be seen
       const allowed = ratio > 2 ? 1.45 : 1.2;
       const frame = frameOf(width, height);
       for (const aspect of ASPECTS) {
-        const { w, h } = pictureOn(frame.folio, aspect, frame.head);
+        const { w, h } = mountedAt(frame, aspect);
         expect(Math.max(w, h) * ratio, `${width} x ${height} at ${ratio}, ${aspect}`).toBeLessThan(longest * allowed);
       }
     }

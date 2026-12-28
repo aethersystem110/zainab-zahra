@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildArt } from '../../scripts/lib/build.ts';
+import { contrast } from '../../scripts/lib/colour.ts';
 import type { BuildReport } from '../../scripts/lib/build.ts';
 import { OG_BYTES } from '../../scripts/lib/og.ts';
 import { workErrors } from '../../scripts/lib/rules.ts';
@@ -86,8 +87,8 @@ describe('a build', () => {
       card: 'art/one/card.webp', small: 'art/one/small.webp', letters: 'art/one/letters.webp', full: 'art/one/full.webp', og: 'art/one/og.jpg',
     });
     expect(one.aspect).toBeCloseTo(1400 / 800, 5);
-    expect(one.cardPixels).toEqual([686, 1200]);
-    expect(one.smallPixels).toEqual([514, 900]);
+    expect(one.cardPixels).toEqual([800, 1400]);
+    expect(one.smallPixels).toEqual([629, 1100]);
     expect(one.fullPixels).toEqual([800, 1400]);
     expect(two.aspect).toBeCloseTo(1.4, 5);
     expect(Buffer.from(one.seed, 'base64')).toHaveLength(SEED_W * SEED_H * 3);
@@ -194,10 +195,9 @@ describe('a work of which only the facts are written down', () => {
     expect(letters.zoom).toBeGreaterThanOrEqual(2);
     expect(pigments.length).toBeGreaterThan(0);
     for (const { hex } of pigments) expect(hex).toMatch(/^#[0-9a-f]{6}$/);
-    // Both pages have the same colour now, and that is worth a warning.
-    expect(report.problems.filter(({ text }) => text.startsWith('one and two follow each other'))).toEqual([
-      expect.objectContaining({ level: 'warning', file: expect.stringMatching(/site\.json$/) }),
-    ]);
+    // the page is light and quiet, and the paint it is thrown in is not
+    expect(contrast(colours.page, '#ffffff')).toBeLessThan(1.6);
+    expect(contrast(colours.page, colours.paint)).toBeGreaterThan(1.2);
   }, PATIENCE);
 
   it('keeps what is written down and fills in only the rest', async () => {

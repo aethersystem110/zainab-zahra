@@ -3,14 +3,18 @@ import { clamp, type Rect } from './math.ts';
 /** Album folios are one size, whatever picture is mounted on them: width / height. */
 export const FOLIO = 0.76;
 /** How much of the folio the picture may fill. */
-export const MOUNT = { w: 0.88, h: 0.9 } as const;
+export const MOUNT = { w: 0.9, h: 0.92 } as const;
 /**
  * The share of the folio above the picture. The wide margin lies at the foot,
  * so the strips of the folios behind show pictures and not only paper.
  */
-const HEAD = { wide: 0.035, stacked: 0.02 } as const;
+const HEAD = 0.019;
+/** Height / width of the upright sheets she works on most, 8.5 by 6.5 inches. The folio is made for them. */
+const USUAL = 8.5 / 6.5;
 /** The ruled lines reach this many of their units beyond the picture. */
 export const RULED = 7;
+/** So many units of the ruled lines are as wide as a folio. */
+export const UNITS = 480;
 /** Folios fade out behind this depth. */
 export const DEPTH = 5.7;
 /** Width of the menu at the bottom right with its margins, in CSS pixels, at the usual size of text. */
@@ -72,8 +76,10 @@ export interface Piece {
   readonly lengths: Lengths;
 }
 
-/** The longest words there are today, for what all paintings share: the deck, and whether a window is large enough. */
+/** The longest words an opened painting usually has, a museum's included: they decide whether a window is large enough. */
 export const LONGEST: Lengths = { title: 49, facts: [145, 60], note: 0, whose: 59, brief: 73 };
+/** The words at the deck, where all paintings share one place: a title, the year, and size and material in one line. */
+const AT_DECK = { title: 30, year: 5, matter: 48 } as const;
 /** Longer words do not get more room, or nothing would be left to the painting. The build tells her so. */
 export const MOST = { title: 80, note: 240 } as const;
 
@@ -96,7 +102,7 @@ const footOf = (size: Sized): number => {
   const { vw, safe } = size;
   const em = typeOf(size);
   const width = vw - 2 * edgeOf(vw);
-  const lines = titleLines(width, em, LONGEST.title) + 1.38 * linesIn(width, LETTER * em, [LONGEST.whose]);
+  const lines = titleLines(width, em, AT_DECK.title) + 1.38 * linesIn(width, LETTER * em, [AT_DECK.matter]);
   return Math.max(128, 7.4 * em, (3.43 + lines) * em) + safe.bottom;
 };
 
@@ -128,9 +134,9 @@ export const placeOfClose = ({ vw, safe }: Frame): Pick<Rect, 'x' | 'y'> => ({ x
  * How a stacked window shares out the height above its foot: word, strips, folio, word.
  * The second word stands on the empty foot of the folio, so together they are a little more than the whole.
  */
-const STACK = { word: 0.148, strips: 0.106, folio: 0.615, lower: 0.128, gap: 0.0215 } as const;
+const STACK = { word: 0.1, strips: 0.064, folio: 0.727, lower: 0.1, gap: 0.0225 } as const;
 /** The largest picture with its ruled lines ends at this share of a folio in a stacked window. */
-const FILLED = HEAD.stacked + MOUNT.h + (RULED * FOLIO) / 360;
+const FILLED = HEAD + MOUNT.h + (RULED * FOLIO) / UNITS;
 
 export interface Stack {
   /** The places of the two words. The second one begins right under the painting. */
@@ -147,7 +153,7 @@ export const stackOf = (size: Sized): Stack => {
   const { vw, vh, safe } = size;
   const top = 10 + 0.012 * vh + safe.top;
   const free = vh - footOf(size) - top;
-  const h = Math.min(STACK.folio * free, (vw * 0.84) / FOLIO);
+  const h = Math.min(STACK.folio * free, vw / FOLIO);
   // a window that is narrow for its height leaves a rest, which goes around the folio
   const rest = (STACK.folio * free - h) * FILLED;
   const gap = STACK.gap * free;
@@ -171,12 +177,14 @@ export const frameOf = (vw: number, vh: number, safe: Insets = NO_INSETS, text =
     const { h, folioY, strips } = stackOf({ vw, vh, safe, text });
     const w = h * FOLIO;
     const folio: Rect = { x: (vw - w) / 2, y: folioY, w, h };
-    return { vw, vh, safe, text, stacked, low, folio, head: HEAD.stacked, step: strips / STRIPS, unit };
+    return { vw, vh, safe, text, stacked, low, folio, head: HEAD, step: strips / STRIPS, unit };
   }
-  const h = 0.62 * vh;
+  // the painting takes the window: only thin strips of the pile above it, and a hand's breadth of page below
+  const free = vh - safe.top - safe.bottom;
+  const h = 0.872 * free;
   const w = h * FOLIO;
-  const folio: Rect = { x: (vw - w) / 2, y: 0.595 * vh - h / 2, w, h };
-  return { vw, vh, safe, text, stacked, low, folio, head: HEAD.wide, step: 0.085 * vh, unit };
+  const folio: Rect = { x: (vw - w) / 2, y: safe.top + 0.117 * free, w, h };
+  return { vw, vh, safe, text, stacked, low, folio, head: HEAD, step: 0.0315 * free, unit };
 };
 
 /** How much wider than the front folio a turned one can be beside the menu. Below 0 it has to leave the window. */
@@ -196,13 +204,13 @@ export const folioAt = (depth: number, frame: Frame, spread = 1): Rect => {
   const { folio, step, vh } = frame;
   // a turned folio lies nearer and looks larger, but it stays clear of the menu, or leaves the window
   const gone = leavesWindow(frame);
-  const nearer = gone ? 0.34 : Math.min(roomBelow(frame), 0.34);
+  const nearer = gone ? 0.3 : Math.min(roomBelow(frame), 0.2);
   const scale = depth >= 0 ? 1 - 0.092 * depth : 1 - nearer * depth;
   const away = -Math.min(depth, 0);
   const y =
     depth >= 0
       ? folio.y - step * spread * depth * (1 - depth / 12.4)
-      : folio.y + away * (vh - folio.y + (gone ? 0.02 : -0.058) * vh) * (0.86 + 0.14 * away);
+      : folio.y + away * (vh - folio.y + (gone ? 0.02 : -0.028) * vh) * (0.86 + 0.14 * away);
   const w = folio.w * scale;
   return { x: folio.x + (folio.w - w) / 2, y, w, h: folio.h * scale };
 };
@@ -216,13 +224,37 @@ export const headroomOf = (depth: number, frame: Frame): number => {
 export const fadeAt = (depth: number): number => clamp((DEPTH - depth) / 0.7, 0, 1);
 
 /** The picture, true to its proportions, mounted high on its folio. aspect = height / width. */
-export const pictureOn = (folio: Rect, aspect: number, head: number = HEAD.wide): Rect => {
+export const pictureOn = (folio: Rect, aspect: number, head: number = HEAD): Rect => {
   const w = Math.min(folio.w * MOUNT.w, (folio.h * MOUNT.h) / aspect);
   return { x: folio.x + (folio.w - w) / 2, y: folio.y + folio.h * head, w, h: w * aspect };
 };
 
+/** A lying painting may take this share of the window: beside it her name keeps its place, and on a phone only the edge. */
+const WIDEST = { wide: 0.6, stacked: 0.9 } as const;
+
+/**
+ * How much wider than the others the sheet of this painting is in front. One that lies gets as much of the window
+ * as one that stands: two paintings of one size, one turned, are the same size here as well.
+ */
+export const widthOf = ({ folio, vw, stacked }: Frame, aspect: number): number => {
+  const most = ((stacked ? WIDEST.stacked : WIDEST.wide) * vw) / (folio.w * MOUNT.w);
+  return clamp(Math.sqrt(USUAL / aspect), 1, Math.max(1, Math.min(USUAL, most)));
+};
+
+/** A sheet with another width around the same middle. */
+export const widened = (r: Rect, k: number): Rect => (k === 1 ? r : { ...r, x: r.x - (r.w * (k - 1)) / 2, w: r.w * k });
+
+/** Where the picture in front lies when nothing moves. A low one hangs in the middle of the place a usual one takes. */
+export const mountedAt = (frame: Frame, aspect: number): Rect => {
+  const picture = pictureOn(widened(frame.folio, widthOf(frame, aspect)), aspect, frame.head);
+  return { ...picture, y: picture.y + lowerBy(frame, picture.h) };
+};
+
+/** How much lower than at the head of its folio a picture of this height hangs in front. */
+export const lowerBy = ({ folio }: Frame, h: number): number => Math.max(0, folio.w * MOUNT.w * USUAL - h) / 2;
+
 /** Unit of the ruled lines around a picture on its folio, in CSS pixels. */
-export const lineOf = ({ folio }: Pick<Frame, 'folio'>): number => folio.w / 360;
+export const lineOf = ({ folio }: Pick<Frame, 'folio'>): number => folio.w / UNITS;
 
 /** A picture together with its ruled lines. */
 export const framed = ({ x, y, w, h }: Rect, line: number): Rect => {
@@ -232,7 +264,7 @@ export const framed = ({ x, y, w, h }: Rect, line: number): Rect => {
 
 /** The painting in front with its ruled lines, as it lies there when nothing moves. */
 export const paintingAt = (frame: Frame, aspect: number): Rect =>
-  framed(pictureOn(frame.folio, aspect, frame.head), lineOf(frame));
+  framed(mountedAt(frame, aspect), lineOf(frame));
 
 /** How far an opened painting with its ruled lines stays away from the edges of the window. */
 const RIM = 8;
@@ -247,7 +279,7 @@ export const roomsOf = ({ vw, stacked, low, safe, text }: Frame): { readonly lef
 };
 
 /** One unit of the ruled lines around a picture, as a share of its width. */
-const lineShare = (aspect: number, frame: Frame): number => lineOf(frame) / pictureOn(frame.folio, aspect, frame.head).w;
+const lineShare = (aspect: number, frame: Frame): number => lineOf(frame) / mountedAt(frame, aspect).w;
 
 /** True when an enlarged picture has grown into the place of the text. */
 export const crowdsText = (picture: Rect, lengths: Lengths, frame: Frame): boolean => {
@@ -336,17 +368,14 @@ export const deckRoom = (frame: Frame): number => {
 /** Size of a title in a wide window, the same as in app.css. */
 const titleOf = ({ vw, low, text }: Frame): number => (low ? 21.6 : clamp(16.8 + vw * 0.0095, 24, 37.6)) * text;
 
-/** Characters in the longest place with its date. */
-const ORIGIN = 40;
-
 /** What the title and the words under it need at the bottom of a wide window, see app.css. */
 export const captionRoom = (frame: Frame): number => {
   const { vw, low, safe, text } = frame;
   const width = Math.min(deckRoom(frame) - edgeOf(vw) - safe.left - 14, 512 * text);
   const [title, em] = [titleOf(frame), (low ? 14 : 16) * text];
-  const inTitle = Math.min(linesIn(width, CAPITAL * title, [LONGEST.title]), 4);
-  // where a painting is from has to wait in a low window until it is opened
-  const inText = linesIn(width, LETTER * em, low ? [LONGEST.whose] : [ORIGIN, LONGEST.whose]);
+  const inTitle = Math.min(linesIn(width, CAPITAL * title, [AT_DECK.title]), 4);
+  // the year has to wait in a low window until the painting is opened
+  const inText = linesIn(width, LETTER * em, low ? [AT_DECK.matter] : [AT_DECK.year, AT_DECK.matter]);
   return edgeOf(vw) * 0.8 + 12 + safe.bottom + title * (1.04 * inTitle + 0.32) + 1.38 * em * inText;
 };
 

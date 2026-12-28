@@ -32,6 +32,7 @@ export const createRenderer = (kit: Kit): Renderer => {
   let mask: Target | null = null;
   let field: Target | null = null;
   let rough: Target | null = null;
+  let paper: Target | null = null;
   let painted = '';
 
   const remake = (old: Target | null, w: number, h: number, format: 'RG8' | 'RGBA8'): Target => {
@@ -50,6 +51,10 @@ export const createRenderer = (kit: Kit): Renderer => {
     if (rough) deleteTarget(gl, rough);
     rough = null;
     painted = '';
+    if (paper) deleteTarget(gl, paper);
+    paper = createTarget(gl, canvas.width, canvas.height, 'RGBA8', { repeat: true });
+    bind(gl, UNIT.uRough, paper.texture);
+    drawPaper(kit, frame, paper);
   };
 
   /** The opening is painted into a picture of its own, and only again while its dabs still land. */
@@ -90,6 +95,18 @@ const enlarge = (gl: Gl, from: Surface & { readonly buffer: WebGLFramebuffer | n
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER, from.buffer);
   gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
   gl.blitFramebuffer(0, 0, from.w, from.h, 0, 0, to.width, to.height, gl.COLOR_BUFFER_BIT, gl.LINEAR);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+};
+
+/** The paper of all pages. It lies still, so it is made once for each size of the window. */
+const drawPaper = ({ gl, programs, none }: Kit, frame: Frame, target: Target): void => {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, target.buffer);
+  gl.viewport(0, 0, target.w, target.h);
+  gl.disable(gl.BLEND);
+  gl.useProgram(programs.paper.handle);
+  gl.bindVertexArray(none);
+  gl.uniform2f(programs.paper.at['uRes']!, frame.vw, frame.vh);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 };
 

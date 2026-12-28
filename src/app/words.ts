@@ -1,6 +1,6 @@
 import type { FolioDraw } from '../core/compose.ts';
 import {
-  deckRoom, framed, lineOf, openedPainting, pictureOn, roomsOf, wordsFrom, type Frame, type Piece,
+  deckRoom, framed, lineOf, mountedAt, openedPainting, paintingAt, roomsOf, wordsFrom, type Frame, type Piece,
 } from '../core/layout.ts';
 import type { Rect } from '../core/math.ts';
 import type { AppState } from './state.ts';
@@ -11,11 +11,13 @@ export const frontFolio = (folios: readonly FolioDraw[]): FolioDraw | undefined 
 
 /** A painting with its ruled lines, wherever it is on its way. */
 export const paintingOf = ({ picture }: FolioDraw, aspect: number, frame: Frame): Rect =>
-  framed(picture, (lineOf(frame) * picture.w) / pictureOn(frame.folio, aspect, frame.head).w);
+  framed(picture, (lineOf(frame) * picture.w) / mountedAt(frame, aspect).w);
 
 /** The text ends where the painting begins, beside the deck or beside the opened painting with its ruled lines. */
 export const roomForText = ({ mode, frame }: AppState, piece: Piece): number =>
-  mode === 'work' ? Math.min(roomsOf(frame).left, openedPainting(piece, frame).x) : deckRoom(frame);
+  mode === 'work'
+    ? Math.min(roomsOf(frame).left, openedPainting(piece, frame).x)
+    : Math.min(deckRoom(frame), paintingAt(frame, piece.aspect).x);
 
 /** The sheet that lies nearest to us while it leaves, comes back or is pulled away by a finger. */
 const passing = ({ open, pulled, works, frame }: AppState, folios: readonly FolioDraw[]): Rect | null => {

@@ -1,7 +1,8 @@
 import { depthOf, type Deck } from './deck.ts';
 import type { Ground } from './ground.ts';
 import {
-  DEPTH, fadeAt, folioAt, framed, headroomOf, leavesWindow, lineOf, openedPicture, pictureOn, wayOut, type Frame, type Piece,
+  DEPTH, fadeAt, folioAt, framed, headroomOf, leavesWindow, lineOf, lowerBy, openedPicture, pictureOn, wayOut, widened, widthOf,
+  type Frame, type Piece,
 } from './layout.ts';
 import { clamp, easeOut, lerp, lerpRect, mod, smoothstep, type Rect } from './math.ts';
 import { depthLimit, workAt, type Sequence } from './sequence.ts';
@@ -26,8 +27,14 @@ export interface FolioDraw {
   readonly turned: number;
   /** Share of the height that is not hidden by the folio in front. */
   readonly visible: number;
+  /** The left and the right edge of the whole sheet, also where its margin has become the page. */
+  readonly sheet: readonly [number, number];
+  /** How wide it lies now, as a share of its width in front: below 1 for a lying painting in the pile. */
+  readonly wide: number;
   /** From here down the folio in front hides it. Null when none does. */
   readonly bottom: number | null;
+  /** That one hides it only between these two. A lying painting that arrives can be wider than the sheet that leaves. */
+  readonly sides: readonly [number, number];
   /** It goes to the side with a finger, so what lies behind it comes to light all at once. */
   readonly uncovers: boolean;
 }
@@ -73,7 +80,7 @@ type Lifting = Pick<Pose, 'frame' | 'lifts'>;
 /** A folio that is up shows this much of what the one in front of it hides, in pixels. */
 const liftOf = ({ frame, lifts }: Lifting, slot: number, depth: number): number => {
   const lift = lifts.get(slot) ?? 0;
-  return lift && lift * Math.min(frame.step * 0.62, headroomOf(depth, frame));
+  return lift && lift * Math.min(frame.step * 1.5, headroomOf(depth, frame));
 };
 
 /** A folio shows only above the one in front of it, also where the margin of that one is the page. */
@@ -82,10 +89,15 @@ const covered = (folios: readonly FolioDraw[]): readonly FolioDraw[] =>
     const nearer = folios[i + 1];
     const covers = nearer && !nearer.uncovers && folio.depth > 0.02
       && nearer.alpha >= 1 && nearer.come >= 1 && nearer.paperAlpha >= 1;
-    if (!covers) return { ...folio, visible: 1, bottom: null };
+    if (!covers) return { ...folio, visible: 1, bottom: null, sides: folio.sheet };
+    const [left, right] = nearer.sheet;
+    // a sheet that bends is a little narrower at one end, so what lies behind it goes on under its edges
+    const under = (right - left) * 0.015;
+    const sides = [left + under, right - under] as const;
     const slack = 0.05 + Math.abs(folio.bend) * 0.1;
-    const visible = clamp((nearer.paper.y - folio.paper.y) / folio.paper.h + slack, 0, 1);
-    return { ...folio, visible, bottom: nearer.paper.y };
+    const isWider = folio.paper.x < left || folio.paper.x + folio.paper.w > right;
+    const visible = isWider ? 1 : clamp((nearer.paper.y - folio.paper.y) / folio.paper.h + slack, 0, 1);
+    return { ...folio, visible, bottom: nearer.paper.y, sides };
   });
 
 /** The folios where they lie when nobody points at them, so that one that is up does not cover the next strip. */
@@ -184,10 +196,17 @@ const folioPose = (pose: Pose, slot: number, limit: number): FolioDraw | null =>
   const last = Math.min(DEPTH, limit + 0.7);
   if (depth > last || depth < -1.35) return null;
   const work = workAt(pose.sequence, slot);
-  const sheet = sheetAt(pose, slot, depth);
+  const { aspect } = pose.pieces[work]!;
+  const common = sheetAt(pose, slot, depth);
+  // in the pile all sheets are alike; in front each has the width and the height that suit its painting
+  const own = 1 - smoothstep(0, 1, Math.abs(depth));
+  const widest = widthOf(frame, aspect);
+  const width = lerp(1, widest, own);
+  const sheet = widened(common, width);
   const come = comeAt(pose, depth);
-  const mounted = pictureOn(sheet, pose.pieces[work]!.aspect, frame.head);
-  const lines = framed(mounted, (lineOf(frame) * sheet.w) / frame.folio.w);
+  const high = pictureOn(sheet, aspect, frame.head);
+  const mounted = shifted(high, lowerBy(frame, high.h) * own * (common.w / frame.folio.w));
+  const lines = framed(mounted, (lineOf(frame) * common.w) / frame.folio.w);
   const paper = paperOf(pose, slot, depth, sheet, lines);
   // the painting that a finger pulls away stays under it
   const pull = Math.max(0, 1 - Math.abs(depth));
@@ -211,7 +230,10 @@ const folioPose = (pose: Pose, slot: number, limit: number): FolioDraw | null =>
     tilt: [pose.tilt[0] * lean, pose.tilt[1] * lean],
     turned,
     visible: 1,
+    sheet: [Math.min(sheet.x, sheetNow.x), Math.max(sheet.x + sheet.w, sheetNow.x + sheetNow.w)],
+    wide: lerp(width / widest, 1, open),
     bottom: null,
+    sides: [0, 0],
     uncovers: goesAside(pose, depth),
   };
 };
@@ -230,7 +252,8 @@ export const folioUnder = (
 ): { readonly folio: FolioDraw; readonly onPicture: boolean } | null => {
   const within = (r: Rect): boolean => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
   for (const folio of [...folios].reverse()) {
-    if (Math.min(folio.alpha, folio.come) < 0.5 || (folio.bottom !== null && y >= folio.bottom)) continue;
+    const isHidden = folio.bottom !== null && y >= folio.bottom && x >= folio.sides[0] && x <= folio.sides[1];
+    if (Math.min(folio.alpha, folio.come) < 0.5 || isHidden) continue;
     if (within(folio.picture)) return { folio, onPicture: true };
     if (folio.paperAlpha > 0.5 && within(folio.paper)) return { folio, onPicture: false };
   }

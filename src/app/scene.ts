@@ -3,7 +3,7 @@ import { composeFolios, scriptOf, type FolioDraw, type Pose } from '../core/comp
 import { depthOf } from '../core/deck.ts';
 import { coveredAt, FLOOD, groundIsStill, pageOf } from '../core/ground.ts';
 import {
-  aboutAt, DEPTH, folioAt, lineOf, openedPicture, paintingAt, pictureOn, type AboutPlace,
+  aboutAt, DEPTH, folioAt, lineOf, mountedAt, openedPicture, paintingAt, type AboutPlace,
 } from '../core/layout.ts';
 import { clamp, lerp, lerpRect, smoothstep, type Rect } from '../core/math.ts';
 import { lifeSizeRect } from '../core/measure.ts';
@@ -17,10 +17,10 @@ const inkCache = new Map<string, Ink>();
 
 /** Colours as numbers. The same few come up in every frame, so they are kept. */
 const inkOf = (c: Colours): Ink => {
-  const key = c.page + c.name + c.ink;
+  const key = c.page + c.paint + c.name + c.ink;
   const known = inkCache.get(key);
   if (known) return known;
-  const ink: Ink = { page: parseHex(c.page), name: parseHex(c.name), ink: parseHex(c.ink) };
+  const ink: Ink = { page: parseHex(c.page), paint: parseHex(c.paint), name: parseHex(c.name), ink: parseHex(c.ink) };
   inkCache.set(key, ink);
   return ink;
 };
@@ -105,16 +105,17 @@ const mixed = (a: Rgb, b: Rgb, share: number): Rgb => [lerp(a[0], b[0], share), 
 /** The front folio takes the new colour of its page while the strokes are still close around it. */
 const washed = ({ from, to, f }: Wash): Ink => {
   const [a, b, share] = [inkOf(from), inkOf(to), Math.min(1, f * 3)];
-  return { page: mixed(a.page, b.page, share), name: mixed(a.name, b.name, share), ink: mixed(a.ink, b.ink, share) };
+  const between = (part: keyof Ink): Rgb => mixed(a[part], b[part], share);
+  return { page: between('page'), paint: between('paint'), name: between('name'), ink: between('ink') };
 };
 
 const paintOf = (state: AppState, pose: FolioDraw): FolioPaint => {
   const { frame, only, wash } = state;
   const { aspect } = state.works[pose.work]!;
   const front = Math.abs(pose.depth) < 0.5;
-  const mounted = pictureOn(frame.folio, aspect, frame.head);
+  const mounted = mountedAt(frame, aspect);
   const unit = lineOf(frame);
-  const enlarged = (pose.picture.w / mounted.w) * unit;
+  const enlarged = (pose.picture.w / (mounted.w * pose.wide)) * unit;
   const turning = Math.sin(Math.PI * clamp(pose.turned, 0, 1));
   return {
     pose,

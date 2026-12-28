@@ -1,0 +1,16 @@
+{
+  "title": "Malachite",
+  "date": "2026",
+  "medium": "gouache on wasli",
+  "dimensions": "14.9” x 10.5”",
+  "size": { "width": 261, "height": 378 },
+  "description": "A fan of brown and beige planes opens from the lower left and pushes into a framed field of slanting stripes. The stripes go from lilac grey and cream to deep green, on bare paper.",
+  "colours": { "page": "#dae3d6", "paint": "#4f8f6b", "name": "#3f6b50", "ink": "#15261e" },
+  "letters": { "zoom": 14, "left": [0.681, 0.683], "right": [0.681, 0.644] },
+  "pigments": [
+    { "name": "beige", "hex": "#bfaa8b" },
+    { "name": "dull green", "hex": "#5d6b54" },
+    { "name": "white", "hex": "#f3efe4" },
+    { "name": "dark grey green", "hex": "#364433" }
+  ]
+}

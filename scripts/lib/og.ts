@@ -7,6 +7,7 @@ import { hexToRgb, mix } from './colour.ts';
 import type { Rgb } from './colour.ts';
 import { OG, RULED, ogLayout } from './og-layout.ts';
 import type { NamePlace, OgLayout } from './og-layout.ts';
+import { onPaper } from './paper.ts';
 import { cutPixels, encode } from './pixels.ts';
 import type { Pixels } from './pixels.ts';
 import type { Rect } from './windows.ts';
@@ -18,8 +19,10 @@ export const OG_BYTES = 250_000;
 const QUALITIES = [90, 84, 78, 70, 60, 48];
 
 /** The ink line round the letters: pixels wide, and how much of the painting it covers. */
-export const OUTLINE = 2.2;
-export const OUTLINE_STRENGTH = 0.9;
+export const OUTLINE = 1.1;
+export const OUTLINE_STRENGTH = 0.5;
+/** A drop of ink in the colour of thin letters, as on the site. */
+export const INKED = 0.2;
 
 export interface OgSource {
   /** The whole painting, and the part of it that is shown. */
@@ -80,7 +83,7 @@ function drawName(sheet: WordSheet, place: NamePlace, fill: Fill, colours: Colou
     const line = OUTLINE_STRENGTH * clamp01(OUTLINE / 2 + 0.5 - Math.abs(inside));
     const alpha = line + clamp01(inside + 0.5) * (1 - line);
     if (alpha === 0) continue;
-    data.set([...mix(fillColour(fill, dx, dy), ink, line / alpha), Math.round(alpha * 255)], i * 4);
+    data.set([...mix(mix(fillColour(fill, dx, dy), ink, INKED), ink, line / alpha), Math.round(alpha * 255)], i * 4);
   }
   return { input: data, raw: { width: box.width, height: box.height, channels: 4 }, left: box.left, top: box.top };
 }
@@ -105,6 +108,14 @@ function drawLine({ pixels, width, height }: Line, colour: string, { left, top }
   return { input: data, raw: { width, height, channels: 4 }, left, top };
 }
 
+/** Half as rough as on the site, because the grain of the paper makes the file heavy. */
+function drawPage(page: string): Buffer {
+  const colour = hexToRgb(page);
+  const data = Buffer.alloc(OG.width * OG.height * 3);
+  for (let i = 0; i < OG.width * OG.height; i++) data.set(onPaper(colour, i % OG.width, Math.floor(i / OG.width), 0.5), i * 3);
+  return data;
+}
+
 async function encodeLight(picture: Pixels): Promise<Buffer> {
   for (const quality of QUALITIES) {
     const file = await encode(picture).jpeg({ quality, mozjpeg: true, chromaSubsampling: '4:4:4' }).toBuffer();
@@ -115,14 +126,14 @@ async function encodeLight(picture: Pixels): Promise<Buffer> {
 
 export async function writeOg(source: OgSource, sheet: WordSheet, file: string): Promise<void> {
   const { picture, shown, colours, letters, rects, zoom } = source;
-  const { painting, names, line } = ogLayout(source.aspect, source.script, sheet);
+  const { painting, names, line } = ogLayout(source.aspect, source.script, sheet, source.hers);
   const { data: middle } = await cutPixels(picture, shown, painting);
   const drawn = await Promise.all(([0, 1] as const).map(async (side) => {
     const window = letters[side];
     const size = { width: Math.round(window.w * zoom * painting.width), height: Math.round(window.h * zoom * painting.width) };
     return drawName(sheet, names[side], { detail: await cutPixels(picture, rects[side], size), window }, colours);
   }));
-  const { data } = await sharp({ create: { ...OG, channels: 3, background: colours.page } })
+  const { data } = await sharp(drawPage(colours.page), { raw: { ...OG, channels: 3 } })
     .composite([
       // the painting lies on top of the inner ends of the words
       ...drawn,

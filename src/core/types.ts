@@ -7,8 +7,10 @@ export type Box = readonly [number, number, number, number];
 export type Point = readonly [number, number];
 
 export interface Colours {
-  /** The whole page, and the margin of the folio. */
+  /** The whole page, and the margin of the folio: a quiet colour of the painting, as a thin wash on wasli. */
   readonly page: string;
+  /** The same colour as it comes out of the painting: stronger, and wet. It dries to `page`. */
+  readonly paint: string;
   /** Her name where the painting inside it is too close to the page, and the ruled line. */
   readonly name: string;
   /** Text and thin lines. At least 4.5:1 on `page`. */
@@ -37,15 +39,21 @@ export interface LetterSpots {
   readonly right: Point;
 }
 
+/** As a person writes them: `paint` can be left to the build. */
+export type ColoursFile = Omit<Colours, 'paint'> & Partial<Pick<Colours, 'paint'>>;
+
 /** content/works/<slug>/work.json, as a person writes it. */
 export interface WorkFile {
   readonly title: string;
   /** Title of the whole painting when only a part of it is shown. */
   readonly detailOf?: string;
-  readonly kind: Kind;
+  /** Left out where nobody has said which of the two it is. */
+  readonly kind?: Kind;
   readonly date: string;
   readonly place?: string;
   readonly medium?: string;
+  /** The size in her own words, such as 8.5” x 6.5”. It is shown instead of the millimetres. */
+  readonly dimensions?: string;
   /** Millimetres of what the shown picture covers on the real sheet. */
   readonly size?: { readonly width: number; readonly height: number };
   /** One or two sentences by the artist. */
@@ -57,7 +65,7 @@ export interface WorkFile {
   /** Part of painting.jpg to show. Default: all of it. */
   readonly crop?: Box;
   /** The build chooses these three from the painting when they are missing. */
-  readonly colours?: Colours;
+  readonly colours?: ColoursFile;
   readonly letters?: LetterSpots;
   readonly pigments?: readonly Pigment[];
 }
@@ -73,9 +81,9 @@ export interface LetterWindow {
 }
 
 export interface WorkFiles {
-  /** Longest side 1200. */
+  /** Longest side 1500. */
   readonly card: string;
-  /** The same picture with a longest side of 900, for screens that cannot show more. */
+  /** The same picture with a longest side of 1100, for screens that cannot show more. */
   readonly small: string;
   /** Two halves stacked: left word on top, right word below. */
   readonly letters: string;

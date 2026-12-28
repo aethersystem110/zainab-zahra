@@ -100,6 +100,8 @@ test('in the list under the painted page, only the paintings open in place', asy
       document.querySelector<HTMLElement>(target)!.click();
       return taken;
     }, selector);
+  // none of the words has a link of its own now, so one is put there, as a museum painting would have it
+  await page.evaluate(() => document.querySelector('.works .facts')!.insertAdjacentHTML('beforeend', ' <a href="https://example.org/">A museum</a>'));
   expect(await staysHere('.works .facts a')).toBe(false);
   expect(await staysHere('.works a.picture')).toBe(true);
 });

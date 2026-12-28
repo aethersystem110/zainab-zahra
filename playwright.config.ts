@@ -3,10 +3,13 @@ import { basePath, readSite } from './plugins/data.ts';
 
 const PORT = 4183;
 const address = `http://127.0.0.1:${PORT}${basePath(readSite(import.meta.dirname))}`;
-/** Draws WebGL on the processor, so the tests also run on machines without a graphics card. */
-const SOFTWARE_WEBGL = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+/**
+ * Draws WebGL on the processor, so the tests also run on machines without a graphics card. Where there is one, E2E_GPU=1
+ * lets it draw, which takes a fraction of the time.
+ */
+const WEBGL = process.env['E2E_GPU'] ? ['--use-angle=gl-egl', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 
-const chrome = { channel: 'chrome', launchOptions: { args: SOFTWARE_WEBGL } } as const;
+const chrome = { channel: 'chrome', launchOptions: { args: WEBGL } } as const;
 
 export default defineConfig({
   testDir: 'tests/e2e',

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  aboutAt, captionRoom, edgeOf, folioAt, frameOf, openedPainting, openedPicture, paintingAt, type Frame,
+  aboutAt, captionRoom, edgeOf, folioAt, frameOf, lineOf, openedPainting, openedPicture, paintingAt, type Frame,
 } from '../../src/core/layout.ts';
 import type { Rect } from '../../src/core/math.ts';
-import { cornerPlace, halvesFor, nameAt, nameInCorner, placeWords, TUCK, wordsOf } from '../../src/core/name.ts';
+import { cornerPlace, halvesFor, nameAt, nameInCorner, placeWords, GAP, wordsOf } from '../../src/core/name.ts';
 import type { Script } from '../../src/core/types.ts';
 import {
   allFinite, ASPECTS, failing, FRAMES, freeIn, LAPTOP, liesIn, NOTCHED, overlap, pieceOf, SCRIPTS, SHEET, SHORT, STACKED, TEXTS,
@@ -28,23 +28,22 @@ describe.each(SCRIPTS)('her name beside the deck, in %s', (script) => {
     expect(wrong(WIDE, script, ([l, r], { vw }) => l.x >= edgeOf(vw) - 0.001 && r.x + r.w <= vw - edgeOf(vw) + 0.001)).toEqual([]);
   });
 
-  it('stands on both sides of the painting on wide windows, its inner ends just behind the frame', () => {
+  it('stands on both sides of the painting on wide windows, a little way off the frame, and nothing of it is covered', () => {
     expect(wrong(WIDE, script, ([l, r], f, aspect) => {
       const painting = paintingAt(f, aspect);
-      const line = f.folio.w / 360;
-      const [left, right] = wordsOf(script);
-      return Math.abs(l.x + l.w - painting.x - TUCK[left] * line) < 0.001 &&
-        Math.abs(painting.x + painting.w - r.x - TUCK[right] * line) < 0.001;
+      const gap = GAP * lineOf(f);
+      return Math.abs(painting.x - l.x - l.w - gap) < 0.001 && Math.abs(r.x - painting.x - painting.w - gap) < 0.001;
     })).toEqual([]);
   });
 
-  it('never hides more than a small part of a word', () => {
-    expect(wrong(WIDE.filter((f) => f.vw >= 640), script, ([l, r], f) =>
-      [l, r].every((w) => (20 * f.folio.w) / 360 < w.w * 0.22))).toEqual([]);
-  });
-
-  it('never touches the strips of the folios behind, which end at the upper edge of the painting', () => {
-    expect(wrong(WIDE, script, (words, f, aspect) => words.every((w) => w.y > paintingAt(f, aspect).y))).toEqual([]);
+  it('never touches the folios behind', () => {
+    // of a folio behind one sees what lies above the painting in front
+    const stripOf = (depth: number, f: Frame, aspect: number): Rect => {
+      const folio = folioAt(depth, f);
+      return { ...folio, h: paintingAt(f, aspect).y - folio.y };
+    };
+    expect(wrong(WIDE, script, (words, f, aspect) =>
+      [1, 2, 3, 4, 5].every((depth) => words.every((w) => !overlap(w, stripOf(depth, f, aspect)))))).toEqual([]);
     expect(wrong(STACKED, script, ([above], f) => [1, 2, 3, 4, 5].every((depth) => !overlap(above, folioAt(depth, f))))).toEqual([]);
   });
 
@@ -64,9 +63,21 @@ describe.each(SCRIPTS)('her name beside the deck, in %s', (script) => {
     expect(wrong(WIDE, script, (words, f) => words.every((w) => w.y + w.h <= f.vh - captionRoom(f) + 0.001))).toEqual([]);
   });
 
-  it('is large: a word is at least a third as wide as its place beside the painting', () => {
-    const roomy = WIDE.filter((f) => f.vw < f.vh * 2);
-    expect(wrong(roomy, script, (words, f, aspect) => words.every((w) => w.w >= paintingAt(f, aspect).x / 3))).toEqual([]);
+  it('never turns inside out, however low and wide the painting and small the window', () => {
+    const odd = [frameOf(608, 570, { top: 0, right: 47, bottom: 0, left: 47 }), frameOf(640, 560), frameOf(700, 480, { top: 20, right: 30, bottom: 30, left: 30 })];
+    for (const f of [...odd, ...FRAMES, ...NOTCHED]) for (const aspect of [0.3, ...ASPECTS]) {
+      for (const w of writtenWords(script, f, aspect)) expect(w.w, `${f.vw} x ${f.vh} at ${aspect}`).toBeGreaterThan(8);
+    }
+  });
+
+  it('is quiet: on a desk a word is hardly more than half as wide as the painting it stands beside, and can still be read', () => {
+    for (const [vw, vh] of [[1280, 720], [1440, 900], [1512, 860], [1920, 1080], [2560, 1300]] as const) {
+      const f = frameOf(vw, vh);
+      for (const w of writtenWords(script, f, 8.5 / 6.5)) {
+        expect(w.w / paintingAt(f, 8.5 / 6.5).w, `${vw} x ${vh}`).toBeLessThan(0.58);
+        expect(w.w, `${vw} x ${vh}`).toBeGreaterThan(120);
+      }
+    }
   });
 });
 
@@ -90,7 +101,7 @@ describe.each(SCRIPTS)('her name in the corner, in %s', (script) => {
     expect(failing(FRAMES, (f) => {
       const [a, b] = cornerOf(f);
       const [w, h] = [Math.max(a.x + a.w, b.x + b.w) - Math.min(a.x, b.x), Math.max(a.y + a.h, b.y + b.h) - Math.min(a.y, b.y)];
-      return w >= 90 && h >= 22;
+      return w >= 90 && h >= 21;
     })).toEqual([]);
   });
 

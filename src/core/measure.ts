@@ -39,8 +39,8 @@ const [ABOVE, BELOW] = [56, 112] as const;
 /** Height of the piece of a card that is enough to compare its short side. */
 const STRIP = 92;
 
-/** How far the ruled lines reach beyond a picture of this size: 7 of 360 parts of its folio, see layout.ts. */
-const rulesAround = (w: number, h: number): number => Math.max(w * 0.0227, h * 0.0168);
+/** How far the ruled lines reach beyond a picture of this size: 7 of 480 parts of its folio, see layout.ts. */
+const rulesAround = (w: number, h: number): number => Math.max(w * 0.0163, h * 0.0125);
 
 /** Between these heights the card is out of the way of all buttons. */
 const clearOf = ({ vh, safe }: Frame): readonly [number, number] => [ABOVE + safe.top, vh - BELOW - safe.bottom];

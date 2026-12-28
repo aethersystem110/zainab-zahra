@@ -1,4 +1,6 @@
 /** Colours for a page, picked from single pixels of the painting: an average of many would be mud. */
+import { clamp } from '../../src/core/math.ts';
+import { WASLI } from '../../src/core/paper.ts';
 import type { Colours, Pigment } from '../../src/core/types.ts';
 import { chroma, contrast, hexToRgb, labToRgb, mix, rgbToLab } from './colour.ts';
 import type { Lab, Rgb } from './colour.ts';
@@ -146,10 +148,10 @@ function pageFrom(swatches: readonly Swatch[], edges: readonly Swatch[]): Swatch
 }
 
 /** The strongest colour that is clearly not the page. */
-function accentFrom(swatches: readonly Swatch[], page: Swatch): Swatch {
+function accentFrom(swatches: readonly Swatch[], page: Seen): Seen {
   const value = ({ lab, share }: Swatch): number =>
     Math.min(0.4, apartness(lab, page.lab)) * (0.05 + chroma(lab)) * Math.min(share, 0.04) ** 0.2;
-  return swatches.reduce((best, one) => (value(one) > value(best) ? one : best), page);
+  return swatches.reduce<Swatch | null>((best, one) => (best === null || value(one) > value(best) ? one : best), null) ?? page;
 }
 
 /** Nearly black or nearly white with a breath of the page's hue, whichever can be read on it. */
@@ -169,14 +171,35 @@ export function inkOn(page: Lab): string {
 }
 
 /** The ruled lines round a painting have the name colour. Can they be seen on the page? */
-const isSeenOn = (page: Swatch, name: Rgb): boolean => clearOf(rgbToLab(name), page.lab) > 0.95;
+const isSeenOn = (page: Seen, name: Rgb): boolean => clearOf(rgbToLab(name), page.lab) > 0.95;
+
+const PAPER = rgbToLab(hexToRgb(WASLI));
+
+/** A colour of the painting as a thin wash on wasli: the hue stays, the paper shines through, and it is always light. */
+export function quiet(colour: Lab): Rgb {
+  const strength = Math.min(1, Math.min(0.036, 0.012 + 0.28 * chroma(colour)) / Math.max(chroma(colour), GREY));
+  const lightness = 0.93 - 0.05 * clamp((0.93 - colour[0]) / 0.5, 0, 1);
+  return labToRgb([lightness, colour[1] * strength + PAPER[1] * 0.4, colour[2] * strength + PAPER[2] * 0.4]);
+}
+
+/** Wet paint is neither nearly black nor nearly white, or one would take it for ink or for water. */
+const wet = ([lightness, a, b]: Lab): Rgb => labToRgb([clamp(lightness, 0.5, 0.84), a, b]);
+
+/** What a page is thrown in when only the page was chosen: a stronger colour of the painting with about its hue. */
+export function paintFor(page: Lab, swatches: readonly Swatch[]): string {
+  const alike = swatches.filter(({ lab }) => chroma(lab) > 1.5 * chroma(page) && lab[0] < page[0] - 0.05 && turnBetween(lab, page) < 30);
+  const best = alike.reduce<Swatch | null>((found, one) => (found === null || presence(one) > presence(found) ? one : found), null);
+  return toHex(wet(best?.lab ?? [page[0] - 0.16, page[1] * 2.2, page[2] * 2.2]));
+}
 
 /** `edges` are the colours along the edges of the picture, `swatches` those of all of it. */
 export function coloursFrom(swatches: readonly Swatch[], edges: readonly Swatch[]): Colours {
-  const page = pageFrom(swatches, edges);
+  const found = pageFrom(swatches, edges);
+  const rgb = quiet(found.lab);
+  const page: Seen = { rgb, lab: rgbToLab(rgb) };
   const accent = accentFrom(swatches, page);
   const ink = inkOn(page.lab);
   // In a painting of one colour nothing stands out. Then a tone between the page and the ink has to do.
   const name = isSeenOn(page, accent.rgb) ? accent.rgb : mix(page.rgb, hexToRgb(ink), 0.6);
-  return { page: toHex(page.rgb), name: toHex(name), ink };
+  return { page: toHex(page.rgb), paint: toHex(wet(found.lab)), name: toHex(name), ink };
 }

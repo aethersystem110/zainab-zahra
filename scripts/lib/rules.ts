@@ -1,6 +1,6 @@
 /** What content/site.json and content/works/<slug>/work.json have to look like. */
 import { MOST } from '../../src/core/layout.ts';
-import type { Box, Colours, LetterSpots, Pigment, Point, Site, StandIn, WorkFile } from '../../src/core/types.ts';
+import type { Box, ColoursFile, LetterSpots, Pigment, Point, Site, StandIn, WorkFile } from '../../src/core/types.ts';
 import { both, colour, folderAddress, listOf, matching, numberFrom, oneOf, orNull, record, text, webAddress, yesOrNo } from './checks.ts';
 import type { Check } from './checks.ts';
 import { contrast, isHex } from './colour.ts';
@@ -57,6 +57,7 @@ const workShape = record<WorkFile>(
     date: text,
     place: text,
     medium: text,
+    dimensions: text,
     size: record<NonNullable<WorkFile['size']>>({ width: MILLIMETRES, height: MILLIMETRES }),
     note: text,
     description: text,
@@ -65,11 +66,11 @@ const workShape = record<WorkFile>(
       ['painter'],
     ),
     crop: both(listOf(SHARE, 4, 4), sensibleCrop),
-    colours: both(record<Colours>({ page: colour, name: colour, ink: colour }), readableInk),
+    colours: both(record<ColoursFile>({ page: colour, paint: colour, name: colour, ink: colour }, ['paint']), readableInk),
     letters: record<LetterSpots>({ zoom: numberFrom(2, 14), left: spot, right: spot }),
     pigments: listOf(record<Pigment>({ name: text, hex: colour }), 3, 6),
   },
-  ['detailOf', 'place', 'medium', 'size', 'note', 'description', 'standIn', 'crop', 'colours', 'letters', 'pigments'],
+  ['detailOf', 'kind', 'place', 'medium', 'dimensions', 'size', 'note', 'description', 'standIn', 'crop', 'colours', 'letters', 'pigments'],
 );
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;

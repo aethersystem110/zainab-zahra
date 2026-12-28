@@ -1,0 +1,16 @@
+{
+  "title": "Guile",
+  "date": "2026",
+  "medium": "gouache on wasli",
+  "dimensions": "8.5” x 6.5”",
+  "size": { "width": 216, "height": 165 },
+  "description": "Bright yellow strips lie between dark blue-green bars, like light through a blind. A dark brown rail crosses them near the top, and a broad shadow cuts down through the right side.",
+  "colours": { "page": "#f2eed6", "paint": "#e2d67d", "name": "#536c6c", "ink": "#1f302e" },
+  "letters": { "zoom": 14, "left": [0.153, 0.196], "right": [0.097, 0.196] },
+  "pigments": [
+    { "name": "pale yellow", "hex": "#dddca6" },
+    { "name": "blue green", "hex": "#516b62" },
+    { "name": "grey green", "hex": "#88a5a1" },
+    { "name": "dark grey", "hex": "#393a32" }
+  ]
+}

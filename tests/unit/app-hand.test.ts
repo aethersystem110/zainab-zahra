@@ -193,7 +193,8 @@ describe('two fingers', () => {
     const whole = picture(v).w;
     v.drags({ 1: [25, 0], 2: [-25, 0] }).waits(0.8);
     const held = picture(v).w;
-    expect(held).toBeLessThan(whole * 0.97);
+    // at the deck it is nearly as large, so on a phone it gives way by a finger's breadth and no more
+    expect(held).toBeLessThan(whole * 0.99);
     v.waits(1);
     expect(picture(v).w).toBeCloseTo(held, 3);
     v.up().up(2).settle();

@@ -1,4 +1,4 @@
-import { factsOf, standInSentence, together } from '../../plugins/facts.ts';
+import { asLabel, factsOf, standInSentence, together } from '../../plugins/facts.ts';
 import type { Work } from '../core/types.ts';
 import { make } from './dom.ts';
 
@@ -14,6 +14,9 @@ export interface Caption {
 const line = (name: string, ...text: readonly string[]): readonly HTMLElement[] =>
   text.length ? [make('p', { class: name }, together(text.join(' ')))] : [];
 
+/** Beside a painting of hers stand labels and no sentences. */
+const label = (name: string, ...text: readonly string[]): readonly HTMLElement[] => (text.length ? line(name, asLabel(text)) : []);
+
 const standIn = (work: Work, opened: boolean): readonly HTMLElement[] => {
   const sentence = standInSentence(work, opened);
   if (!sentence) return [];
@@ -24,16 +27,16 @@ const standIn = (work: Work, opened: boolean): readonly HTMLElement[] => {
 
 const textOf = (work: Work, href: string, opened: boolean): HTMLElement => {
   const { what, origin, matter } = factsOf(work);
-  // from across the room, where it is from is enough; the rest waits until the painting is opened
+  // from across the room, where a museum painting is from is enough; of hers, size and material fit in as well
   const facts = opened
     ? [
       // the list with the pictures and their descriptions is out of reach now
       ...line('sr', ...(work.description ? [work.description] : [])),
-      ...line('origin', ...what, origin),
-      ...line('closer', ...matter),
+      ...(work.standIn ? line : label)('origin', ...what, origin),
+      ...(work.standIn ? line : label)('closer', ...matter),
       ...line('closer note', ...(work.note ? [work.note] : [])),
     ]
-    : line('origin', origin);
+    : work.standIn ? line('origin', origin) : [...label('origin', origin), ...label('hers', ...matter)];
   return make(
     'div', { class: 'caption-text' },
     make('h2', {}, make('a', { href, 'data-open': true }, work.title)),

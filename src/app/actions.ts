@@ -209,7 +209,7 @@ export const paintPage = (state: AppState, hex: string | null): AppState => {
   const slot = frontSlot(state);
   if (hex === null) return state.tint === null ? state : { ...state, onlyHex: null, tint: null };
   if (wishedAt(state, slot).page === hex) return state;
-  const colours: Colours = { ...workInFront(state).colours, page: hex, ink: toHex(inkFor(parseHex(hex))) };
+  const colours: Colours = { ...workInFront(state).colours, page: hex, paint: hex, ink: toHex(inkFor(parseHex(hex))) };
   return { ...state, onlyHex: null, tint: { slot, colours } };
 };
 

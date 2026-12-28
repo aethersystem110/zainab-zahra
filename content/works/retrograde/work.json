@@ -1,0 +1,17 @@
+{
+  "title": "retrograde",
+  "date": "2026",
+  "medium": "gouache and watercolour on wasli",
+  "dimensions": "8.5” x 6.5”",
+  "size": { "width": 165, "height": 216 },
+  "description": "Pale wooden beams meet at a corner post and rise to both sides like the ribs of a leaf, with dark blue night between them. White cloth hangs over the top, and green light falls through a lattice on the right.",
+  "colours": { "page": "#f0e6d5", "paint": "#d0a368", "name": "#c39a64", "ink": "#1f2c36" },
+  "letters": { "zoom": 6, "left": [0.625, 0.819], "right": [0.069, 0.819] },
+  "pigments": [
+    { "name": "beige", "hex": "#d6b280" },
+    { "name": "dark blue", "hex": "#2d3947" },
+    { "name": "dull green", "hex": "#7d8063" },
+    { "name": "cream", "hex": "#eadcb9" },
+    { "name": "dark grey green", "hex": "#535b4e" }
+  ]
+}

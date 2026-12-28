@@ -138,11 +138,11 @@ export interface Target {
 }
 
 /** A picture that can be drawn into. */
-export const createTarget = (gl: Gl, w: number, h: number, format: 'RG8' | 'RGBA8', mips = false): Target => {
+export const createTarget = (gl: Gl, w: number, h: number, format: 'RG8' | 'RGBA8', options: TextureOptions = {}): Target => {
   const texture = begin(gl);
-  const levels = mips ? Math.floor(Math.log2(Math.max(w, h))) + 1 : 1;
+  const levels = options.mips ? Math.floor(Math.log2(Math.max(w, h))) + 1 : 1;
   gl.texStorage2D(gl.TEXTURE_2D, levels, gl[format], w, h);
-  setUp(gl, { mips });
+  setUp(gl, options);
   const buffer = gl.createFramebuffer();
   if (!buffer) throw new Error('The browser refused to make a drawing buffer.');
   gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);

@@ -3,7 +3,7 @@ import type { Work } from '../core/types.ts';
 import { createPrograms, createTarget, textureFromBytes, type Gl, type Program } from './gl.ts';
 import { NOISE_SIZE, noiseBytes } from './noise.ts';
 import { CARD_FS, CARD_VS, GRID } from './shaders/card.ts';
-import { FULLSCREEN } from './shaders/common.ts';
+import { FULLSCREEN, PAPER_FS } from './shaders/common.ts';
 import { FIELD_FS, GROUND_FS, GROUND_VS } from './shaders/ground.ts';
 import { BRUSH_FS, BRUSH_SIZE, BRUSH_VS, STROKE_FS, STROKE_VS } from './shaders/strokes.ts';
 import type { Store } from './store.ts';
@@ -11,10 +11,10 @@ import type { Store } from './store.ts';
 /** Each picture has its fixed place, so programs are told only once where to look. */
 export const UNIT = {
   uNoise: 0, uWords: 1, uMask: 2, uField: 3, uLetters0: 4, uLetters1: 5,
-  uLens0: 6, uTex: 7, uFlow: 8, uFull: 9, uBrush: 10,
+  uLens0: 6, uTex: 7, uFlow: 8, uFull: 9, uBrush: 10, uRough: 11,
 } as const;
 
-type ProgramName = 'brush' | 'stroke' | 'ground' | 'field' | 'card';
+type ProgramName = 'brush' | 'paper' | 'stroke' | 'ground' | 'field' | 'card';
 
 /** What every drawing step needs. */
 export interface Kit {
@@ -81,6 +81,7 @@ export const createKit = (
 ): Kit => {
   const programs = createPrograms(gl, {
     brush: [BRUSH_VS, BRUSH_FS],
+    paper: [FULLSCREEN, PAPER_FS],
     stroke: [STROKE_VS, STROKE_FS],
     ground: [GROUND_VS, GROUND_FS],
     field: [FULLSCREEN, FIELD_FS],

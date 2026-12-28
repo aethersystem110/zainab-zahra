@@ -39,23 +39,20 @@ test('a finger that starts on words or buttons turns the deck, and a tap there d
     const { filter, mode, tint } = window.deck!.state();
     return { filter, mode, painted: tint !== null };
   });
-  for (const css of ['#ui .caption h2', '#ui .menu button:nth-of-type(2)']) await pushFrom(css, 0, -160);
+  for (const css of ['#ui .caption h2', '#ui .menu a']) await pushFrom(css, 0, -160);
   expect(await state()).toEqual({ filter: 'all', mode: 'deck', painted: false });
-  await page.locator('#ui .menu button').nth(1).tap();
-  await atRest(page);
-  expect((await state()).filter).toBe('miniature');
 
   await page.locator('#ui .caption h2 a').tap();
   await atRest(page);
   for (const css of ['#ui .palette .dab:nth-of-type(3)', '#ui .tools button:last-of-type']) await pushFrom(css, -150, 0);
-  expect(await state()).toEqual({ filter: 'miniature', mode: 'work', painted: false });
+  expect(await state()).toEqual({ filter: 'all', mode: 'work', painted: false });
   await page.locator('#ui .palette .dab').nth(1).tap();
   await atRest(page);
-  expect(await state()).toEqual({ filter: 'miniature', mode: 'work', painted: true });
+  expect(await state()).toEqual({ filter: 'all', mode: 'work', painted: true });
 });
 
 test('a finger that rests on a colour shows it alone, and the next ones as it slides over them', async ({ page }) => {
-  await open(page, './work/tiger-hunt/');
+  await open(page, './work/retrograde/');
   const finger = await fingerOn(page);
   const shown = (): Promise<string | null> => page.evaluate(() => window.deck!.state().onlyHex);
   const before = await title(page);
@@ -89,7 +86,7 @@ test.describe('while everything moves', () => {
   });
 
   test('the words make room for a painting that passes over them, and are whole again at rest', async ({ page }) => {
-    await open(page, './work/tiger-hunt/');
+    await open(page, './work/retrograde/');
     const hole = (): Promise<string> => page.locator('#ui').evaluate((ui) => ui.style.clipPath);
     expect(await hole()).toBe('');
     const finger = await fingerOn(page);

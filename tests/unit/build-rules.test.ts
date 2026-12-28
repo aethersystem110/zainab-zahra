@@ -49,8 +49,19 @@ describe('a work.json', () => {
     expect(workErrors(FULL)).toEqual([]);
   });
 
-  it.each(['title', 'kind', 'date'])('needs %s', (field) => {
+  it.each(['title', 'date'])('needs %s', (field) => {
     expect(workErrors(without(WORK, field))).toEqual([`"${field}" is missing.`]);
+  });
+
+  it('need not say what kind it is, and can give its size in her own words', () => {
+    expect(workErrors(without(WORK, 'kind'))).toEqual([]);
+    expect(workErrors({ ...WORK, dimensions: '8.5” x 6.5”' })).toEqual([]);
+    expect(workErrors({ ...WORK, dimensions: 8.5 })).toEqual([expect.stringContaining('"dimensions" must be text')]);
+  });
+
+  it('can name the paint its page is thrown in', () => {
+    expect(workErrors({ ...WORK, colours: { ...WORK.colours, paint: '#d0a368' } })).toEqual([]);
+    expect(workErrors({ ...WORK, colours: { ...WORK.colours, paint: 'sand' } })).toEqual([expect.stringContaining('"colours paint" must be a colour')]);
   });
 
   it('may leave colours, letters and pigments to the build', () => {

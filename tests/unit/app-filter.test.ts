@@ -5,7 +5,7 @@ import { seenOf } from '../../src/core/ground.ts';
 import { workAt } from '../../src/core/sequence.ts';
 import { between, FILTERS, pick, seeded, Visitor, worksOf } from './app.fixture.ts';
 
-const kindInFront = (v: Visitor): string => act.workInFront(v.state).kind;
+const kindInFront = (v: Visitor): string | undefined => act.workInFront(v.state).kind;
 
 describe('a filter', () => {
   test('puts a work of its kind in front and turns through each of them once', () => {
@@ -23,6 +23,12 @@ describe('a filter', () => {
         expect(v.front).toBe(seen[0]);
       }
     }
+  });
+
+  test('is no choice while nobody has said which painting is what', () => {
+    const works = worksOf(4).map(({ kind: _kind, ...work }) => work);
+    expect(filtersFor(works)).toEqual([]);
+    expect(filtersFor([...works, ...worksOf(3)])).toEqual(['all', 'miniature', 'abstract']);
   });
 
   test('keeps the work in front when it belongs to it', () => {

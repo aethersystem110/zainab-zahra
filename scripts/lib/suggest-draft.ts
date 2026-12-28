@@ -1,5 +1,5 @@
 /** Reads what is already decided in a work.json that may be unfinished, and prints what is suggested for it. */
-import type { Box, Colours, LetterSpots, Pigment, WorkFile } from '../../src/core/types.ts';
+import type { Box, ColoursFile, LetterSpots, Pigment, WorkFile } from '../../src/core/types.ts';
 import { colour, listOf, numberFrom, record, text } from './checks.ts';
 
 /** The parts of a work.json that have to do with colours and letters. Each may still be missing. */
@@ -11,7 +11,7 @@ const spot = listOf(SHARE, 2, 2);
 
 const draftShape = record<Required<Draft>>({
   crop: listOf(SHARE, 4, 4),
-  colours: record<Colours>({ page: colour, name: colour, ink: colour }),
+  colours: record<ColoursFile>({ page: colour, paint: colour, name: colour, ink: colour }, ['paint']),
   letters: record<LetterSpots>({ zoom: numberFrom(2, 14), left: spot, right: spot }),
   pigments: listOf(record<Pigment>({ name: text, hex: colour }), 1, 6),
 });

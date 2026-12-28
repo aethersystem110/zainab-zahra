@@ -3,7 +3,7 @@
 The portfolio of Zainab Zahra, who paints Mughal miniatures and abstracts:
 <https://aethersystem110.github.io/zainab-zahra/>
 
-None of the paintings shown now is hers. They belong to two museums and stay until her own work is photographed.
+It shows twelve of her paintings, all from 2026.
 
 Everything that changes over time is in the folder `content`:
 
@@ -25,15 +25,15 @@ It takes a name, a picture and a few facts.
   ```json
   {
     "title": "Blue garden",
-    "kind": "miniature",
     "date": "2026",
-    "medium": "Opaque watercolour and gold on paper",
-    "size": { "width": 120, "height": 165 },
+    "medium": "gouache on wasli",
+    "dimensions": "8.5” x 6.5”",
+    "size": { "width": 165, "height": 216 },
     "description": "A walled garden at night, seen from above. White flowers grow along the water."
   }
   ```
 
-  Only `title`, `kind` and `date` have to be there. "What the fields mean" explains these and the others.
+  Only `title` and `date` have to be there. "What the fields mean" explains these and the others.
 
 ### On github.com, without installing anything
 
@@ -71,13 +71,11 @@ as it was. On your own computer the message appears in the terminal, on GitHub u
 To put a painting in the place of another one, write its name there in `order` and delete the folder of the other one.
 To take one off the site, it is enough to take its name out of `order`.
 
-What the site says about the museums goes by itself with the last of their paintings. Then also delete their lines in
-`docs/CREDITS.md` and in this file, and see "Search engines".
-
 ### Choose the colours
 
-The site takes the colour of the page, the spots that fill her name and the colours to pick from the painting itself.
-To choose others, type `node scripts/suggest.ts blue-garden`. It prints `colours`, `letters` and `pigments` as they are
+Every page is wasli with a thin wash of a colour of its painting. When the painting comes to the front, that colour is
+thrown over the page strong and wet, and dries to the quiet one. The site takes both from the painting itself, and also
+the spots that fill her name and the colours to pick. To choose others, type `node scripts/suggest.ts blue-garden`. It prints `colours`, `letters` and `pigments` as they are
 now. Copy them into `work.json`, before the last bracket and with a comma after the line above them, and change them
 there. It also makes the picture `.cache/suggest/blue-garden.jpg`, which shows her name filled with three spots for each
 side and the numbers of each spot.
@@ -102,18 +100,19 @@ side and the numbers of each spot.
 | Field | Meaning |
 | --- | --- |
 | `title` | The title, up to 80 characters. The fonts have no letters with a line above or a dot below, so write Ragamala, not Rāgamālā. |
-| `kind` | `miniature` or `abstract`. When the site has both, visitors can choose to see only one of them. |
+| `kind` | `miniature` or `abstract`. When the site has both, visitors can choose to see only one of them. Can be left out. |
 | `date` | As it should be read, for example `2026` or `about 1760 to 1765`. |
 | `place` | Where it was painted. Can be left out. |
 | `medium` | For example `Opaque watercolour, ink and gold on paper`. Can be left out. |
-| `size` | Width and height in millimetres. The scale and "Life size" need it. Can be left out. |
+| `dimensions` | The size as she writes it, for example `8.5” x 6.5”`. It is shown instead of the millimetres. Can be left out. |
+| `size` | Width and height in millimetres of what the picture shows. The scale and "Life size" need it. Can be left out. |
 | `note` | One or two sentences by her, up to 240 characters. Can be left out. |
 | `description` | What can be seen in the painting, in one or two plain sentences. It does not show on the page: programs read it to people who cannot see. Can be left out, but please write it. |
 | `detailOf` | The title of the whole painting, when the picture shows only a part of it. If that is the same as `title`, the page just says "Detail". |
 | `standIn` | Only for a museum painting: the painter if the museum names one, the museum, its number there, its page and the licence. Without this field the site presents the painting as hers. |
 | `crop` | Shows only a part of `painting.jpg`: left, top, right and bottom, each between 0 and 1. |
-| `colours` | `page` is the whole page, `name` the line around the painting, `ink` the text. The text has to be easy to read on the page, otherwise the site is not built. Taken from the painting when left out. |
-| `letters` | The spots of the painting that fill her name, `left` and `right` of the painting: how far from the left edge and from the top, each between 0 and 1. `zoom` is how much they are enlarged, from 2 to 14. Taken from the painting when left out. |
+| `colours` | `page` is the whole page, light and quiet. `paint` is the stronger colour it is thrown in, and can be left out. `name` is the line around the painting, `ink` the text. The text has to be easy to read on the page, otherwise the site is not built. Taken from the painting when left out. |
+| `letters` | The spots of the painting that fill her name, `left` and `right` of the painting: how far from the left edge and from the top, each between 0 and 1. Her letters are thin, so a spot of one dark colour is best. `zoom` is how much they are enlarged, from 2 to 14. Taken from the painting when left out. |
 | `pigments` | Three to six colours of the painting for visitors to pick, each with a plain name. A colour that is almost the colour of the page, or hardly in the painting, is left out. Taken from the painting when left out. |
 
 `content/site.json`, one for the whole site:
@@ -130,8 +129,8 @@ side and the numbers of each spot.
 
 ## Search engines
 
-While `listed` in `content/site.json` is `false`, every page asks search engines to stay away, so that nobody finds
-museum paintings under her name. Links that are shared work all the same. When the paintings are her own, write `true`.
+While `listed` in `content/site.json` is `false`, every page asks search engines to stay away. Links that are shared
+work all the same. Write `true` when the site may be found under her name.
 
 ## A domain of its own
 
@@ -148,16 +147,20 @@ Do the three steps on the same day. In between, the new address shows pages with
 - `docs/DESIGN.md` says how the site should look and behave, and why.
 - `npm test` runs the unit tests, `npm run coverage` also counts what they cover.
 - `npm run build` makes the finished site in `dist`, and `npm run preview` shows it.
-- `npm run e2e` tests the finished site in Google Chrome, which has to be installed. Run `npm run build` first. These tests
-  open some of the museum paintings by name. When one of them is gone, give them another in `tests/e2e`. Only the unit
-  tests run before the site is published, and they do not depend on `content`.
+- `npm run e2e` tests the finished site in Google Chrome, which has to be installed. Run `npm run build` first. With
+  `E2E_GPU=1` in front, a graphics card does the drawing, which is much faster. These tests open some of the paintings by
+  name. When one of them is gone, give them another in `tests/e2e`. Only the unit tests run before the site is published,
+  and they do not depend on `content`.
+- Her name is a picture: `scripts/make-name-font.py` makes its Latin letters and `scripts/bake-words.mjs` draws the words
+  in both scripts. `scripts/bake-paper.ts` makes the paper behind the plain page.
 - `.github/workflows/deploy.yml` tests, builds and publishes every push to `main`. In the settings of the repository,
   under Pages, the source has to be "GitHub Actions".
 
 ## Credits
 
-- The museum paintings are from the Cleveland Museum of Art and The Metropolitan Museum of Art, which give their
-  pictures free under CC0. The page of each painting names the museum and the number it has there.
+- The paintings are by Zainab Zahra, and so are the rights to them. See `docs/CREDITS.md`.
 - The fonts are under the SIL Open Font License 1.1, with its text in `public/fonts`: Savate, Copyright 2024 The
   Savate Project Authors, and Anek Latin, Copyright 2021 The Anek Project Authors.
-- The large Urdu letters are drawn from Gulzar, Copyright 2021 The Gulzar Project Authors, under the same licence.
+- The Latin letters of her name are those of Ortica Light by Benedetta Bovani, Copyright 2021 Benedetta Bovani and
+  Collletttivo, with another dot on the i. The Urdu letters are drawn from Noto Nastaliq Urdu, Copyright 2022 The Noto
+  Project Authors. Both are under the same licence.

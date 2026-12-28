@@ -1,23 +1,28 @@
 // Turns the four words of her name into one distance-field picture (assets/words.png for the
 // link pictures, assets/words.webp for the browser) and their measurements (assets/words.json). Run once, or again if the spelling or the font changes:
-//   npm i --no-save puppeteer-core && node scripts/bake-words.mjs
-// It needs Google Chrome, because the browser shapes the Urdu correctly.
+//   node scripts/bake-words.mjs
+// It needs Google Chrome, because the browser shapes the Urdu correctly, and the internet for the Urdu font.
 import fs from 'node:fs/promises';
-import puppeteer from 'puppeteer-core';
+import { chromium } from '@playwright/test';
 import sharp from 'sharp';
 
+// thin: so many pixels are taken off every edge, because the Urdu font has no weight as light as the Latin letters
 const WORDS = [
-  { id: 'zainab', text: 'Zainab', font: '820 %px Savate', dir: 'ltr' },
-  { id: 'zahra', text: 'Zahra', font: '820 %px Savate', dir: 'ltr' },
-  { id: 'zainabUrdu', text: 'زینب', font: '400 %px Gulzar', dir: 'rtl' },
-  { id: 'zahraUrdu', text: 'زہرا', font: '400 %px Gulzar', dir: 'rtl' },
+  { id: 'zainab', text: 'zainab', font: '400 %px Name', dir: 'ltr' },
+  { id: 'zahra', text: 'zahra', font: '400 %px Name', dir: 'ltr' },
+  { id: 'zainabUrdu', text: 'زینب', font: '400 %px "Noto Nastaliq Urdu"', dir: 'rtl', thin: 5 },
+  { id: 'zahraUrdu', text: 'زہرا', font: '400 %px "Noto Nastaliq Urdu"', dir: 'rtl', thin: 6 },
 ];
 const CELL = { w: 1024, h: 768, spread: 48 };
-const FONTS = 'https://fonts.googleapis.com/css2?family=Savate:wght@200..900&family=Gulzar&display=block';
+/** Made by scripts/make-name-font.py. */
+const LATIN = 'public/fonts/zainab.woff2';
+const URDU = 'https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400&display=block';
 
 /** Runs inside the page: returns the bytes of a 2 x 2 sheet and the measurements. */
-async function bake(words, cell) {
-  await Promise.all(words.map((w) => document.fonts.load(w.font.replace('%', '100'), w.text)));
+async function bake({ words, cell }) {
+  const found = await Promise.all(words.map((w) => document.fonts.load(w.font.replace('%', '100'), w.text)));
+  const missing = words.filter((_, i) => found[i].length === 0);
+  if (missing.length > 0) throw new Error(`No font for ${missing.map((w) => w.id).join(', ')}.`);
   const { w: W, h: H, spread } = cell;
   const line = (g, o, step, n, f, z, v) => {
     v[0] = 0; z[0] = -1e20; z[1] = 1e20; f[0] = g[o];
@@ -46,20 +51,24 @@ async function bake(words, cell) {
     for (let k = 0; k < W * H; k++) { const a = px[k * 4 + 3] / 255;
       out[k] = a >= 1 ? 0 : a <= 0 ? 1e20 : Math.max(0, 0.5 - a) ** 2; inn[k] = a <= 0 ? 0 : a >= 1 ? 1e20 : Math.max(0, a - 0.5) ** 2; }
     transform(out); transform(inn);
-    const col = i % 2, row = i >> 1;
+    const col = i % 2, row = i >> 1, thin = word.thin ?? 0;
     for (let k = 0; k < W * H; k++) { const y = Math.floor(k / W), xx = k % W;
-      sheet[(row * H + y) * W * 2 + col * W + xx] = Math.max(0, Math.min(255, 128 + ((Math.sqrt(inn[k]) - Math.sqrt(out[k])) / spread) * 127)); }
-    metrics[word.id] = { cell: [col, row], width: (m.l + m.r) / W, height: (m.a + m.d) / H, ascent: m.a / size, descent: m.d / size, em: size / W };
+      sheet[(row * H + y) * W * 2 + col * W + xx] = Math.max(0, Math.min(255, 128 + ((Math.sqrt(inn[k]) - Math.sqrt(out[k]) - thin) / spread) * 127)); }
+    metrics[word.id] = { cell: [col, row], width: (m.l + m.r - 2 * thin) / W, height: (m.a + m.d - 2 * thin) / H, ascent: (m.a - thin) / size, descent: (m.d - thin) / size, em: size / W };
   });
   let bin = ''; for (let k = 0; k < sheet.length; k += 32768) bin += String.fromCharCode(...sheet.subarray(k, k + 32768));
   return { data: btoa(bin), metrics };
 }
 
-const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox'] });
+const latin = await fs.readFile(LATIN, 'base64');
+const browser = await chromium.launch({ channel: 'chrome' });
 try {
   const page = await browser.newPage();
-  await page.setContent(`<link rel="stylesheet" href="${FONTS}">`, { waitUntil: 'networkidle0' });
-  const { data, metrics } = await page.evaluate(bake, WORDS, CELL);
+  await page.setContent(
+    `<link rel="stylesheet" href="${URDU}"><style>@font-face { font-family: Name; src: url(data:font/woff2;base64,${latin}); }</style>`,
+    { waitUntil: 'networkidle' },
+  );
+  const { data, metrics } = await page.evaluate(bake, { words: WORDS, cell: CELL });
   await sharp(Buffer.from(data, 'base64'), { raw: { width: CELL.w * 2, height: CELL.h * 2, channels: 1 } })
     .png({ compressionLevel: 9, colours: 256 }).toFile('assets/words.png');
   await sharp('assets/words.png').webp({ quality: 95, effort: 6 }).toFile('assets/words.webp');

@@ -1,0 +1,16 @@
+{
+  "title": "Cottonmouth",
+  "date": "2026",
+  "medium": "watercolour on wasli",
+  "dimensions": "14.9” x 10.5”",
+  "size": { "width": 264, "height": 375 },
+  "description": "Long pale green beams shoot out of a small drawn frame and over the bare paper, to the top and to the right. Inside the frame are thin shelves and a hanging cloth that is only drawn.",
+  "colours": { "page": "#edeee5", "paint": "#9bb69e", "name": "#a9b5a2", "ink": "#2e3a32" },
+  "letters": { "zoom": 8, "left": [0.264, 0.265], "right": [0.264, 0.324] },
+  "pigments": [
+    { "name": "pale green", "hex": "#a2ae9a" },
+    { "name": "white", "hex": "#f3f1e5" },
+    { "name": "pale grey", "hex": "#cacdbc" },
+    { "name": "grey green", "hex": "#88947e" }
+  ]
+}

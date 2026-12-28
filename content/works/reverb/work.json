@@ -1,0 +1,16 @@
+{
+  "title": "reverb",
+  "date": "2026",
+  "medium": "gouache on wasli",
+  "dimensions": "8.5” x 6.5”",
+  "size": { "width": 165, "height": 216 },
+  "description": "Five yellow rails cross a dark ground of olive and near-black panels, held by one upright post on the left. Their shadows slant away behind them.",
+  "colours": { "page": "#eae7d0", "paint": "#bdb155", "name": "#a69f4d", "ink": "#14202a" },
+  "letters": { "zoom": 7, "left": [0.042, 0.926], "right": [0.514, 0.926] },
+  "pigments": [
+    { "name": "yellow green", "hex": "#c4b759" },
+    { "name": "dark olive green", "hex": "#4a4d2f" },
+    { "name": "black", "hex": "#0d1b26" },
+    { "name": "moss green", "hex": "#8f8d42" }
+  ]
+}

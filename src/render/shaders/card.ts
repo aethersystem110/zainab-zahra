@@ -1,5 +1,5 @@
 import { KEPT } from '../../core/colour.ts';
-import { COMMON, DABS } from './common.ts';
+import { COMMON, DABS, ON_PAPER } from './common.ts';
 
 export const GRID = [20, 28] as const;
 
@@ -31,7 +31,7 @@ void main() {
 
 const LIKENESS = `(toLab(c) - uOnly.xyz) * vec3(${KEPT.weights.join(', ')})`;
 
-export const CARD_FS = `${COMMON}${DABS}
+export const CARD_FS = `${COMMON}${DABS}${ON_PAPER}
 in vec2 vP, vPx;
 in float vShade;
 out vec4 o;
@@ -42,7 +42,9 @@ uniform float uPaperAlpha, uAlpha, uAspect, uLine, uDetail, uFullShare, uBack, u
 uniform float uCome;                       // how much of it has been painted on the page
 uniform vec4 uOnly;                        // OKLab of the one colour to keep, amount
 uniform vec4 uAir;                         // the colour a racing folio takes, amount
+uniform vec2 uRes;
 uniform vec2 uCut;                         // upper edge of the folio in front: its height at x = 0, its slope
+uniform vec2 uSides;                       // its left and right edge: beside it nothing is hidden
 float outside(vec2 p, vec4 r) { vec2 d = max(r.xy - p, p - r.zw); return max(d.x, d.y); }
 // Catmull-Rom: keeps the scan crisp when one of its pixels covers several of the screen's
 vec3 enlarged(vec2 uv) {
@@ -106,13 +108,14 @@ void main() {
   float frame = clamp(.5 - (dp - 7. * uLine) / w, 0., 1.);
   // one pixel below that edge, so that no page shines through between the two
   float above = clamp(1.5 + (uCut.x + uCut.y * vPx.x - vPx.y) / max(fwidth(vPx.y), .0001), 0., 1.);
-  float cover = max(sheet, frame) * above;
+  float beside = clamp(.5 + max(uSides.x - vPx.x, vPx.x - uSides.y) / max(fwidth(vPx.x), .0001), 0., 1.);
+  float cover = max(sheet, frame) * max(above, beside);
   if (cover <= 0.) discard;
-  vec3 col = uPage;
+  vec3 page = onPaper(uPage, texture(uRough, (vP - uPicture.xy) / uRes)), col = page;
   vec2 at = (vP - uPicture.xy) / (uPicture.zw - uPicture.xy), dx = dFdx(at), dy = dFdy(at);
   if (dp <= w && uBack < .5) {
     vec3 c = paint(clamp(at, 0., 1.), dx, dy);
-    if (uOnly.w > 0.) c = mix(c, uPage, uOnly.w * smoothstep(${KEPT.from}, ${KEPT.to}, length(${LIKENESS})));
+    if (uOnly.w > 0.) c = mix(c, page, uOnly.w * smoothstep(${KEPT.from}, ${KEPT.to}, length(${LIKENESS})));
     col = mix(col, c, clamp(.5 - dp / w, 0., 1.));
   }
   float band = clamp(.5 + (1.1 * uLine - abs(dp - 3.2 * uLine)) / w, 0., 1.);

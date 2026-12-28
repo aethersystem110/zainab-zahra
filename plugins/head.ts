@@ -7,6 +7,7 @@ import { absolute, local } from './picture.ts';
 
 const FONTS = ['fonts/savate.woff2', 'fonts/anek-latin.woff2'];
 const KINDS = { miniature: 'A miniature', abstract: 'An abstract' } as const;
+const whatIs = ({ kind }: Work): string => (kind ? KINDS[kind] : 'A painting');
 
 /** For the browser's tab, for search results and for link previews. */
 interface Words {
@@ -17,7 +18,7 @@ interface Words {
 /** A museum painting must never pass for one of hers, not even in a link preview. */
 const workWords = (work: Work, name: string): Words => {
   const origin = standInSentence(work);
-  const whose = origin ? plain(origin) : `${KINDS[work.kind]} by ${name}.`;
+  const whose = origin ? plain(origin) : `${whatIs(work)} by ${name}.`;
   return { title: titleOf(work, name), description: `${whose} ${factsLine(work)}` };
 };
 

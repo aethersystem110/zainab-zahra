@@ -41,7 +41,7 @@ const madeUpWork = (i: number, kind: Kind): Work => ({
   kind,
   date: '1830',
   ...(i % 4 === 3 ? {} : { size: { width: 120 + 37 * (i % 7), height: 160 + 23 * (i % 5) } }),
-  colours: { page: hexOf(0x204060 + i * 0x030507), name: '#e0a04a', ink: '#f3e2c2' },
+  colours: { page: hexOf(0x204060 + i * 0x030507), paint: hexOf(0x806040 + i * 0x020304), name: '#e0a04a', ink: '#f3e2c2' },
   pigments: [{ name: 'Red', hex: '#a03020' }],
   aspect: [1.4, 0.7, 1, 2.1, 0.45][i % 5]!,
   files: { card: `${i}/card`, small: `${i}/small`, letters: `${i}/letters`, full: `${i}/full`, og: `${i}/og` },

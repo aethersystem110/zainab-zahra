@@ -4,22 +4,32 @@ One idea: **distance**. Far away a painting is abstract. At reading distance it 
 colour again, one brush mark beside the next. Her two bodies of work, abstracts and Mughal miniatures, are the same
 thing at two distances.
 
+The paintings are what one comes for. They are as large as the window allows, and everything else, her name included, is
+quiet beside them.
+
 ## The first screen
-- A deck of album folios. The front folio's margin colour **is** the page colour, so nothing is left of the margin but
-  the ruled lines around the painting. The folios behind show as strips of their own page colours, and the one just
-  passed lies at the lower edge. No shadows, no rounded corners, flat colour.
-- Her name in *gulzar*: huge letters cut out of an enlarged detail of the front painting, with a thin ink outline. On a
-  wide window the two words stand left and right, and their inner ends lie behind the painting, so name and painting
-  are one thing. On a phone one word stands above the deck and one below. Latin and Urdu alternate from folio to folio.
-  There is no other logo.
-- Bottom left: the title and its facts. Bottom right: All, Miniatures, Abstracts, About. Nothing else. While all
-  paintings are of one kind, only About is there.
-- Page colours come out of the paintings, chosen by hand or by the build. It warns when two pages that follow each
-  other are too similar for the change to show.
+- A deck of album folios. The painting in front takes nearly four fifths of the height of a desk, or the width of a
+  phone. A painting that lies is as large as one that stands: it waits in the pile at the width of the others and grows
+  as it comes forward.
+- The front folio's margin **is** the page, so nothing is left of it but the ruled lines around the painting. The folios
+  behind show as thin strips of their own pages, and the one just passed lies at the lower edge. No shadows, no rounded
+  corners.
+- The page is **wasli**, the paper she paints on: a warm off-white, `#f0ebe1`, measured on the bare margins of her own
+  sheets, with a chalky tooth and a speck here and there. On it lies a thin wash of one colour of the painting. All pages
+  are light and near each other; the paint that makes them is not, see Motion.
+- Her name in *gulzar*, letters filled with a picture: thin ones, cut out of an enlarged detail of the front painting,
+  with a drop of ink in it so that they can be read. The two words stand left and right of the painting, a little way
+  off, so the painting is the space between her two names. On a phone one stands above the deck and one below. Latin and
+  Urdu alternate from folio to folio. There is no other logo.
+- Bottom left: the title, the year, size and material, as she writes them. Bottom right: All, Miniatures, Abstracts,
+  About. Nothing else. While nobody has said which painting is what, or all are of one kind, only About is there.
+- Page colours come out of the paintings, chosen by hand or by the build. It warns when the paint of a page would hardly
+  show on the one before.
 
 ## Motion
-- Scrolling turns the folios. The next page colour is thrown outward from the painting in brush strokes; it is a pure
-  function of scroll position, so it runs backwards when the hand does.
+- Scrolling turns the folios. The colour of the next page is thrown outward from the painting in brush strokes, like
+  paint into water: it is strong and wet where it arrives, and dries behind its own front to the quiet colour of the
+  page. It is a pure function of scroll position, so it runs backwards when the hand does.
 - The words belong to the page: they change, and take its ink, when the strokes have gone over the place where they
   stand. A painting that passes over them covers the old words and uncovers the new ones.
 - One change of page is painted after the other, each to its end. Fast scrolling skips pages, and folios that race past
@@ -41,7 +51,7 @@ thing at two distances.
 
 ## Touching it
 - Move over the painting: her name becomes the magnifying glass and shows that spot.
-- Move over the page: the pointer leaves short strokes that let the next page show through.
+- Move over the page: the pointer leaves short strokes of the wet paint of the next page.
 - Move along the folios behind: they lift like a wave, and the one under the pointer says what it is. A click brings
   it forward.
 - Open a painting: come closer. Her name becomes small and goes to the upper left corner, the second word behind the
@@ -84,17 +94,24 @@ over, which scrolls, and goes on with the same painting.
 The plain page is printed, one painting to a sheet in its own colour. Of an opened painting only its own sheet.
 
 ## Type
-Savate (name and titles only, 24 px and up). Anek Latin 440 at 96 % width for everything else, 15 to 17 px.
+Her name: Ortica Light, a thin serif drawn from the broad pen, in small letters, because she writes most of her titles
+so. Its i has the slanted dot of Urdu, the *nuqta*, by which calligraphers measure their letters: the same dot stands
+over the ز when her name turns into زینب زہرا. The Urdu is Noto Nastaliq, taken in at its edges until it is as light as
+the Latin. Both look written with the same pen.
+
+Savate for titles only, 24 px and up. Anek Latin 440 at 96 % width for everything else, 15 to 17 px.
 Urdu is never letter-spaced and always marked `lang="ur" dir="rtl"`.
 
 ## Words
-Facts and plain verbs. No slogans, no invented biography.
+Facts and plain verbs. No slogans, no invented biography. Titles, sizes and materials stand as she wrote them, also at
+the start of a line: retrograde, 8.5” x 6.5”, gouache on wasli.
 
-Her name stands around every painting in large letters, so a museum painting could pass for one of hers. That it is not
+Should a museum painting ever stand in for one of hers again: her name stands around every painting, so it could pass for one of hers. That it is not
 her work is therefore the first thing its caption says. The title of its page, a shared link and the picture of that
 link say it too, and the text about her ends with whose the paintings are. All of this goes by itself with the last of
 them. A title names what can be seen, and the museum's title follows where only a part of a painting is shown.
 
 ## Never
-Cream-and-serif, small caps labels, monospace details, index numbers, middle dots, arrows on buttons, gradients,
-glass, blur, glow, film grain, cursor followers, marquee, percentage loaders, fade-up entrances, stock Mughal ornament.
+Small caps labels, monospace details, index numbers, middle dots, arrows on buttons, gradients, glass, blur, glow, film
+grain over the paintings, cursor followers, marquee, percentage loaders, fade-up entrances, stock Mughal ornament. Sweet
+pastels: every page has the warmth of the paper in it.

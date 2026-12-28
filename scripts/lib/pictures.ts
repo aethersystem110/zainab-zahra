@@ -17,9 +17,9 @@ export const FILES = {
   card: 'card.webp', small: 'small.webp', letters: 'letters.webp', full: 'full.webp', og: 'og.jpg',
 } as const;
 
-const CARD = { longest: 1200, quality: 82 };
+const CARD = { longest: 1500, quality: 82 };
 /** Always shown reduced or on a very dense screen, where a little less quality cannot be seen. */
-const SMALL = { longest: 900, quality: 76 };
+const SMALL = { longest: 1100, quality: 76 };
 const FULL = { longest: 3400, quality: 80 };
 const LETTERS_QUALITY = 80;
 /** Just enough to give fine brush lines back the edge that reducing takes away. */

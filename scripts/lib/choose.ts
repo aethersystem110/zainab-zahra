@@ -1,5 +1,5 @@
 /** Chooses from a painting itself what its work.json leaves open: colours for the page, spots for her name, pigments. */
-import { frameOf, pictureOn } from '../../src/core/layout.ts';
+import { frameOf, mountedAt } from '../../src/core/layout.ts';
 import type { Colours, LetterSpots, Pigment, Point, WorkFile } from '../../src/core/types.ts';
 import { hexToRgb, rgbToLab } from './colour.ts';
 import type { Lab } from './colour.ts';
@@ -8,7 +8,7 @@ import { cutPixels } from './pixels.ts';
 import type { Pixels } from './pixels.ts';
 import { bestLetters, dotsIn, fieldOf, SCREEN, ZOOMS } from './suggest-letters.ts';
 import type { Dots, Letters, Side } from './suggest-letters.ts';
-import { coloursFrom, edgePixels, pigmentsFrom, samplePixels, swatchesOf } from './suggest-palette.ts';
+import { coloursFrom, edgePixels, paintFor, pigmentsFrom, samplePixels, swatchesOf } from './suggest-palette.ts';
 import type { Rect } from './windows.ts';
 import type { WordSheet } from './words.ts';
 
@@ -28,7 +28,7 @@ const FIELD_WIDTH = 640;
 
 /** The width of a painting on a usual screen, for which the letters are judged. */
 export const cardWidth = ({ width, height }: Rect): number =>
-  pictureOn(frameOf(SCREEN.width, SCREEN.height).folio, height / width).w;
+  mountedAt(frameOf(SCREEN.width, SCREEN.height), height / width).w;
 
 /** The best three spots for each side. They count in shares of the shown part. */
 export async function searchLetters(
@@ -59,9 +59,10 @@ export function firstSpots({ zoom, left, right }: Letters, place: (at: Point) =>
 
 export function chooseColours(picture: Pixels, shown: Rect, { colours, pigments }: Open): Omit<Chosen, 'letters'> {
   const pixels = samplePixels(picture, shown);
-  const swatches = colours && pigments ? [] : swatchesOf(pixels);
-  const chosen = colours ?? coloursFrom(swatches, swatchesOf(edgePixels(picture, shown)));
-  const page = rgbToLab(hexToRgb(chosen.page));
+  const swatches = colours?.paint && pigments ? [] : swatchesOf(pixels);
+  const found = colours ?? coloursFrom(swatches, swatchesOf(edgePixels(picture, shown)));
+  const page = rgbToLab(hexToRgb(found.page));
+  const chosen: Colours = { ...found, paint: found.paint ?? paintFor(page, swatches) };
   const painting = pixels.map(rgbToLab);
   const shows = (lab: Lab): boolean => showsSomething(lab, page, painting);
   return {

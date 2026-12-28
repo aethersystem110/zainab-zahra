@@ -7,6 +7,8 @@ import type { Trail } from './trail.ts';
 
 export interface Ink {
   readonly page: Rgb;
+  /** The same page while its paint is wet. */
+  readonly paint: Rgb;
   readonly name: Rgb;
   readonly ink: Rgb;
 }

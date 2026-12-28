@@ -1,5 +1,5 @@
 /** Where everything goes in the 1200 x 630 picture for shared links. */
-import { TUCK, wordsOf } from '../../src/core/name.ts';
+import { GAP, wordsOf } from '../../src/core/name.ts';
 import type { Colours, Script } from '../../src/core/types.ts';
 import type { Rect, Size } from './windows.ts';
 import type { WordId, WordSheet } from './words.ts';
@@ -15,16 +15,17 @@ export const RULED: readonly { readonly pixels: number; readonly colour: keyof C
   { pixels: 1, colour: 'ink' },
 ];
 
-const PAINTING_HEIGHT = 470;
+const PAINTING_HEIGHT = 560;
 /** A wide painting gets lower rather than taking the room of the words. */
-const PAINTING_WIDTH = 440;
+const PAINTING_WIDTH = 600;
 
 /** From the edge of the picture to the first letter. */
 const MARGIN = 34;
-/** The words are not higher than this share of the picture. */
-const TALLEST = 0.62;
-/** From the frame to the line that says whose the painting is. */
-const BELOW = 21;
+/** Type sizes: her name is quiet beside the painting, as on the site, but it can still be read in a small preview. */
+const SIZE = { latin: 104, urdu: 132 } as const;
+/** From the frame to the line that says whose a museum painting is, and how high such a painting may be above it. */
+const BELOW = 15;
+const STAND_IN_HEIGHT = 496;
 
 export interface NamePlace {
   readonly word: WordId;
@@ -48,28 +49,24 @@ export const scriptAt = (position: number): Script => (position % 2 === 0 ? 'lat
 /** An even width and height keep the margins on both sides equal. */
 const even = (value: number): number => Math.round(value / 2) * 2;
 
-function placePainting(aspect: number): Rect {
-  const width = even(Math.min(PAINTING_WIDTH, PAINTING_HEIGHT / aspect));
-  const height = Math.min(PAINTING_HEIGHT, even(width * aspect));
+function placePainting(aspect: number, highest: number): Rect {
+  const width = even(Math.min(PAINTING_WIDTH, highest / aspect));
+  const height = Math.min(highest, even(width * aspect));
   return { left: (OG.width - width) / 2, top: (OG.height - height) / 2, width, height };
 }
 
-/** The words reach from the margins to a little way behind the painting, as on the site. */
+/** One word on each side of the painting, as on the site. */
 function placeNames({ left, width }: Rect, script: Script, sheet: WordSheet): readonly [NamePlace, NamePlace] {
   const ids = wordsOf(script);
-  const line = width / 330;
-  const sizeOf = (id: WordId): number => {
-    const { width: wide, height: high, em } = sheet.words[id];
-    const tall = (high * sheet.cell.h) / (sheet.cell.w * em);
-    return Math.min(((left - MARGIN + TUCK[id] * line) * em) / wide, (OG.height * TALLEST) / tall);
-  };
-  const size = Math.min(...ids.map(sizeOf));
+  const gap = (GAP * width) / 432;
+  const sizeOf = (id: WordId): number => ((left - MARGIN - gap) * sheet.words[id].em) / sheet.words[id].width;
+  const size = Math.min(SIZE[script], ...ids.map(sizeOf));
   // Both words share a baseline; together they are centred beside the painting.
   const [ascent, descent] = [Math.max(...ids.map((id) => sheet.words[id].ascent)), Math.max(...ids.map((id) => sheet.words[id].descent))];
   const baseline = OG.height / 2 + ((ascent - descent) / 2) * size;
   const place = (id: WordId, side: -1 | 1): NamePlace => {
     const word = sheet.words[id];
-    const fromMiddle = OG.width / 2 - left - TUCK[id] * line + (word.width / word.em) * size / 2;
+    const fromMiddle = OG.width / 2 - left + gap + (word.width / word.em) * size / 2;
     return {
       word: id,
       x: OG.width / 2 + side * fromMiddle,
@@ -80,9 +77,9 @@ function placeNames({ left, width }: Rect, script: Script, sheet: WordSheet): re
   return [place(ids[0], -1), place(ids[1], 1)];
 }
 
-/** `aspect` is the height of the shown picture divided by its width. */
-export function ogLayout(aspect: number, script: Script, sheet: WordSheet): OgLayout {
-  const painting = placePainting(aspect);
+/** `aspect` is the height of the shown picture divided by its width. Under a museum painting stands a line, so it is smaller. */
+export function ogLayout(aspect: number, script: Script, sheet: WordSheet, hers = true): OgLayout {
+  const painting = placePainting(aspect, hers ? PAINTING_HEIGHT : STAND_IN_HEIGHT);
   const lines = RULED.reduce((sum, { pixels }) => sum + pixels, 0);
   const framed = { ...painting, left: painting.left - lines, width: painting.width + 2 * lines };
   const line = {

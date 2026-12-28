@@ -1,0 +1,16 @@
+{
+  "title": "Livewire",
+  "date": "2026",
+  "medium": "gouache on wasli",
+  "dimensions": "8.5” x 6.5”",
+  "size": { "width": 165, "height": 216 },
+  "description": "Fine gold lines draw a post and the rails that meet in it, on a cloudy silver-grey ground. Where they join, the gold spreads into soft shadows.",
+  "colours": { "page": "#e7e5e4", "paint": "#9a9dab", "name": "#a88c4c", "ink": "#2a2b30" },
+  "letters": { "zoom": 12, "left": [0.514, 0.436], "right": [0.514, 0.5] },
+  "pigments": [
+    { "name": "beige", "hex": "#b7a887" },
+    { "name": "white", "hex": "#d8d7d2" },
+    { "name": "dull yellow", "hex": "#928a66" },
+    { "name": "pale grey", "hex": "#bdbec0" }
+  ]
+}

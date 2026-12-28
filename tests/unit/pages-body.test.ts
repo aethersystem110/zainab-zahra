@@ -57,7 +57,7 @@ describe('the first page', () => {
   });
 
   it('tells the style sheet how high the first painting is and what fills her name', () => {
-    expect(html).toContain('<header class="site" style="--aspect:0.8194;--letters:url(/zainab-zahra/art/tiger-hunt/letters.webp);');
+    expect(html).toContain('<header class="site" style="--aspect:0.8194;--drop:#15131f33;--letters:url(/zainab-zahra/art/tiger-hunt/letters.webp);');
     // 0.2 by 0.15 shown widths at an enlargement of 6, two halves above each other, a spot in the middle of each
     expect(html).toContain(';--wide:1.2;--high:1.8;--left-x:0.5;--left-y:0.25;--right-x:0.5;--right-y:0.75"');
   });

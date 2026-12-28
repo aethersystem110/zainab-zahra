@@ -1,5 +1,5 @@
-/** Looks for the spots of a picture that fill her name well: rich, colourful and clear of the page colour. */
-import { frameOf, paintingAt, pictureOn } from '../../src/core/layout.ts';
+/** Looks for the spots of a picture that fill her name well: of one strong colour, and clear of the page. */
+import { frameOf, mountedAt, paintingAt } from '../../src/core/layout.ts';
 import { smoothstep } from '../../src/core/math.ts';
 import { nameAt, wordsOf } from '../../src/core/name.ts';
 import type { Colours, Point, Script } from '../../src/core/types.ts';
@@ -12,8 +12,8 @@ import type { WordSheet } from './words.ts';
 export const SIDES = ['left', 'right'] as const;
 export type Side = (typeof SIDES)[number];
 
-/** The enlargements that are tried. */
-export const ZOOMS: readonly number[] = [2.5, 3, 3.5, 4, 4.5, 5, 6, 7, 8, 9];
+/** The enlargements that are tried. Thin letters need calm colours, so only close details will do. */
+export const ZOOMS: readonly number[] = [6, 7, 8, 9, 10, 12, 14];
 
 /** The window the letters are judged for: a usual laptop. */
 export const SCREEN = { width: 1440, height: 900 } as const;
@@ -42,9 +42,9 @@ export interface Score {
   readonly total: number;
   /** Share of the letters that stands out from the page. */
   readonly clear: number;
-  /** Distance from the page colour. */
+  /** Distance from the page colour, in light and shade as much as in hue. */
   readonly distance: number;
-  /** Folds, stripes and leaves, as opposed to a flat area. */
+  /** Brush marks and fine lines, as opposed to a flat area. */
   readonly richness: number;
   readonly strength: number;
   /** Letters that are partly lighter and partly darker than the page fall apart. */
@@ -97,7 +97,7 @@ export function dotsIn(sheet: WordSheet, side: Side, script: Script, aspect: num
   const middles = (length: number): readonly number[] => Array.from({ length: DOTS }, (_, i) => ((i + 0.5) / DOTS) * length);
   const dots = middles(cell.h).flatMap((y) => middles(cell.w).map((x) => [x, y] as const)).filter(([x, y]) => distanceAt(sheet, word, x, y) > 0);
   const { rect } = nameAt(sheet, script, frame, paintingAt(frame, aspect))[index];
-  const scale = rect.w / cell.w / pictureOn(frame.folio, aspect, frame.head).w;
+  const scale = rect.w / cell.w / mountedAt(frame, aspect).w;
   return {
     x: Float32Array.from(dots, ([x]) => (x - cell.w / 2) * scale),
     y: Float32Array.from(dots, ([, y]) => (y - cell.h / 2) * scale),
@@ -146,6 +146,8 @@ interface Seen {
   readonly change: number;
   readonly spread: number;
   readonly unity: number;
+  /** How much darker or lighter than the page they are on the whole. */
+  readonly contrast: number;
 }
 
 /** Beyond this distance from the page a colour does not get any easier to see. */
@@ -183,14 +185,15 @@ function look(field: Field, dots: Dots, [atX, atY]: Point, zoom: number): Seen {
     inside: count / dots.x.length, clear: clear / n, distance: distance / n, strength: strength / n, change: change / n,
     spread: Math.sqrt(Math.max(0, squares / n - (middle / n) ** 2)),
     unity: length > 0 ? middle / length : 0,
+    contrast: Math.abs(sumL) / n / WEIGHTS[0],
   };
 }
 
 /** Width of a stroke of her name on the screen: colours that change within it make a letter lively. */
 const STROKE = 34;
 
-/** With fewer pixels of the painting for one of the screen, letters look soft. */
-const ENOUGH_PIXELS = 0.55;
+/** With fewer pixels of the painting for one of the screen, letters look soft. In thin ones that does not show for long. */
+const ENOUGH_PIXELS = 0.2;
 
 /** Less enlarged than this, the painting is a small picture in the letters and no longer a detail. */
 const A_DETAIL = 4.5;
@@ -199,14 +202,17 @@ const A_DETAIL = 4.5;
 export function scoreSpot({ field, words, source, card }: Search, side: Side, spot: Point, zoom: number): Score {
   const seen = words[side].map((dots) => look(field, dots, spot, zoom));
   const worst = (key: keyof Seen): number => Math.min(...seen.map((one) => one[key]));
+  // in letters as thin as hers two colours are a letter in pieces, but one colour with its brush marks is alive
+  const calm = 1 - 0.6 * smoothstep(0.04, 0.2, Math.max(...seen.map(({ spread }) => spread)));
   const sharpness = source / (zoom * card);
   const [clear, inside, unity] = [worst('clear'), worst('inside'), worst('unity')];
   const lively = smoothstep(0.03, 0.3, (worst('change') * STROKE * field.width) / (zoom * card));
-  const richness = 0.35 * smoothstep(0.03, 0.17, worst('spread')) + 0.65 * lively;
-  const distance = worst('distance') / FAR;
+  const richness = lively;
+  const distance = 0.3 * (worst('distance') / FAR) + 0.7 * Math.min(1, worst('contrast') / 0.6);
   const strength = Math.min(1, worst('strength') / 0.13);
   const fit = Math.min(1, sharpness / ENOUGH_PIXELS) ** 0.6 * Math.min(1, zoom / A_DETAIL) ** 0.35;
-  const total = clear ** 0.35 * inside ** 5 * unity ** 0.6 * fit * (0.3 * distance + 0.35 * richness + 0.35 * strength);
+  // a thin letter that takes the colour of the page is gone, and one of two colours falls apart
+  const total = clear ** 4 * inside ** 5 * unity ** 3 * calm * fit * (0.75 * distance + 0.1 * richness + 0.15 * strength);
   return { total, clear, distance, richness, strength, unity, inside, sharpness };
 }
 

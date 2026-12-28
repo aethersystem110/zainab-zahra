@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  aboutText, altText, contactLinks, factsLine, factsOf, lengthsOf, plain, spokenText, standInSentence, titleOf, together,
+  aboutText, altText, asLabel, contactLinks, factsLine, factsOf, lengthsOf, plain, spokenText, standInSentence, titleOf, together,
 } from '../../plugins/facts.ts';
 import { detail, hers, site, standIn } from './pages.fixture.ts';
 
@@ -30,6 +30,33 @@ describe('factsOf', () => {
       origin: 'Kota, India, about 1830 to 1840.',
       matter: ['310 by 254 mm.', 'Opaque watercolour, ink and gold on paper.'],
     });
+  });
+});
+
+describe('a painting that is described in her own words', () => {
+  const hersToo = { title: 'retrograde', date: '2026', medium: 'gouache and watercolour on wasli', dimensions: '8.5” x 6.5”', size: { width: 165, height: 216 } };
+
+  it('gives size and material as she wrote them, and no millimetres', () => {
+    expect(factsOf(hersToo)).toEqual({ what: [], origin: '2026.', matter: ['8.5” x 6.5”, gouache and watercolour on wasli.'] });
+    expect(factsLine(hersToo)).toBe('2026. 8.5” x 6.5”, gouache and watercolour on wasli.');
+    expect(factsOf({ ...hersToo, medium: undefined }).matter).toEqual(['8.5” x 6.5”.']);
+  });
+
+  it('keeps its title as she writes it wherever it stands', () => {
+    expect(titleOf(hersToo, 'Zainab Zahra')).toBe('retrograde by Zainab Zahra');
+    expect(altText({ ...hersToo, description: 'Pale beams meet at a post.' })).toBe('retrograde. Pale beams meet at a post.');
+    expect(spokenText(hersToo, false)).toBe('retrograde. 2026.');
+    expect(altText({ ...hersToo, title: '4pm', description: 'Light falls.' })).toMatch(/^4pm\. /);
+  });
+
+  it('is a label without a full stop, and only the last one goes', () => {
+    expect(asLabel(factsOf(hersToo).matter)).toBe('8.5” x 6.5”, gouache and watercolour on wasli');
+    expect(asLabel(factsOf(hers).matter)).toBe('120 by 180 mm. Gouache on wasli');
+    expect(asLabel([])).toBe('');
+  });
+
+  it('has a size that does not break at the end of a line', () => {
+    expect(together('14.9” x 10.5”, gouache on wasli')).toBe('14.9”\u00a0x\u00a010.5”, gouache on wasli');
   });
 });
 

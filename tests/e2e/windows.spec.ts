@@ -79,15 +79,13 @@ for (const longest of ['title', 'detailOf'] as const) {
   });
 }
 
-test('a detail is called one in every window, also where only its museum has room below it', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 553 });
-  await open(page, './work/dark-water/');
-  const credit = page.locator('#ui .stand-in');
-  await expect.poll(() => credit.innerText()).toBe('Not her work. A detail from the Cleveland Museum of Art, 1967.241.');
-  await expect(page.locator('#ui .origin')).toBeHidden();
-  await page.setViewportSize({ width: 375, height: 667 });
-  await expect.poll(() => credit.innerText()).toBe('Not her work. Cleveland Museum of Art, 1967.241.');
-  await expect(page.locator('#ui .origin')).toContainText('Detail');
+test('size and material of a painting stand beside it at the deck in every window, as she wrote them', async ({ page }) => {
+  for (const [width, height] of WINDOWS) {
+    await page.setViewportSize({ width, height });
+    await open(page);
+    await expect(page.locator('#ui .hers'), `${width} x ${height}`).toHaveText(/^8\.5”\sx\s6\.5”, gouache and watercolour on wasli$/);
+    await expect(page.locator('#ui .hers'), `${width} x ${height}`).toBeVisible();
+  }
 });
 
 /** The text size of the browser, which is 16 pixels until someone changes it. */
@@ -101,7 +99,7 @@ for (const percent of [130, 150]) {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 390, height: 844 });
     const seen: number[] = [];
-    for (const path of ['./', './about/', './work/royal-elephant/', './work/storm-clouds/', './work/maharana-with-a-falcon/']) {
+    for (const path of ['./', './about/', './work/as-above-so-below/', './work/cottonmouth/', './work/guile/']) {
       await open(page, path);
       await readLarger(page, percent);
       for (const [width, height] of WINDOWS) {
@@ -119,10 +117,10 @@ for (const percent of [130, 150]) {
 
 test('text at twice its size gets the plain page on a phone, with the same painting', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await open(page, './work/royal-elephant/');
+  await open(page, './work/as-above-so-below/');
   await page.addStyleTag({ content: 'html { font-size: 32px; }' });
   await expect(page.locator('#stage')).toBeHidden();
-  await expect(page.locator('.work[data-slug="royal-elephant"] .label')).toBeVisible();
+  await expect(page.locator('.work[data-slug="as-above-so-below"] .label')).toBeVisible();
   await page.addStyleTag({ content: 'html { font-size: 16px !important; }' });
   await expect(page.locator('#stage')).toBeVisible();
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  aboutAt, captionRoom, crowdsText, DEPTH, fadeAt, FOLIO, folioAt, frameOf, hasRoom, headroomOf, leavesWindow, LONGEST, MOST, NO_INSETS,
+  aboutAt, captionRoom, crowdsText, DEPTH, fadeAt, FOLIO, folioAt, frameOf, hasRoom, headroomOf, leavesWindow, LONGEST, MOST, mountedAt, NO_INSETS,
   openedPainting, openedPicture, paintingAt, pictureOn, roomsOf, stackOf, wayOut, wordsFrom, type AboutPlace, type Frame,
 } from '../../src/core/layout.ts';
 import {
@@ -38,6 +38,23 @@ describe('the front folio', () => {
         expect(picture.h / picture.w).toBeCloseTo(aspect, 9);
       }
     }
+  });
+});
+
+describe('the painting in front', () => {
+  it('is what one comes for: it takes three quarters of the height of a desk, or nearly the width of a phone', () => {
+    for (const [vw, vh] of [[1280, 720], [1440, 900], [1512, 860], [1920, 1080], [2560, 1300]] as const) {
+      const { h } = mountedAt(frameOf(vw, vh), 8.5 / 6.5);
+      expect(h / vh, `${vw} x ${vh}`).toBeGreaterThan(0.75);
+    }
+    for (const [vw, vh] of [[390, 844], [375, 812], [412, 915], [430, 932]] as const) {
+      expect(mountedAt(frameOf(vw, vh), 8.5 / 6.5).w / vw, `${vw} x ${vh}`).toBeGreaterThan(0.86);
+    }
+  });
+
+  it('is whole in every window, whichever way it lies, and leaves her name a place beside it', () => {
+    expect(failing(FRAMES, (f) => everyAspect((a) => liesIn(paintingAt(f, a), windowOf(f))))).toEqual([]);
+    expect(failing(WIDE, (f) => everyAspect((a) => paintingAt(f, a).w <= 0.7 * f.vw))).toEqual([]);
   });
 });
 
@@ -156,8 +173,9 @@ describe('an opened picture', () => {
     for (const f of usable) {
       for (const aspect of ASPECTS) {
         const [small, picture, large] = [paintingAt(f, aspect), openedPicture(pieceOf(aspect), f), openedPainting(pieceOf(aspect), f)];
+        const mounted = mountedAt(f, aspect);
         expect(liesIn(picture, large)).toBe(true);
-        expect((large.w - picture.w) / picture.w).toBeCloseTo(small.w / pictureOn(f.folio, aspect, f.head).w - 1, 9);
+        expect((large.w - picture.w) / picture.w).toBeCloseTo(small.w / mounted.w - 1, 9);
       }
     }
   });

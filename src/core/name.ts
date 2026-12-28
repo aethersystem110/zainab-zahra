@@ -66,36 +66,37 @@ const placed = ({ shape }: Sized, sheet: WordSheet, cx: number, cy: number, em: 
 /** How far the middle of a word lies above its baseline, in type sizes. */
 const rise = ({ shape }: Sized): number => (shape.ascent - shape.descent) / 2;
 
-/**
- * How far the inner end of a word lies behind the painting, in units of the ruled lines. The word زہرا begins
- * there with a letter whose dot must stay in sight, so it ends just before the painting.
- */
-export const TUCK: Readonly<Record<WordId, number>> = { zainab: 17, zahra: 17, zainabUrdu: 20, zahraUrdu: -7 };
+/** Between each word and the painting, in units of its ruled lines: the painting is the space between her two names. */
+export const GAP = 22;
 
 /**
- * One word on each side of what lies in front, from the edge of the text to a little way behind its frame.
- * The letters lie on the page, so their inner ends are covered.
+ * Type sizes as shares of the window: her name is quiet, the paintings are what one comes for. Urdu letters are small
+ * for their type size, so it gets more. In a stacked window the width counts, in a wide one the height.
  */
+const SIZE = { latin: { wide: 0.112, stacked: 0.178 }, urdu: { wide: 0.147, stacked: 0.2 } } as const;
+
+/** In pixels. Only in windows that hardly anybody has there is less room than for this. */
+const SMALLEST = 8;
+
+/** One word on each side of what lies in front. The painting stands between them and covers nothing of them. */
 const beside = (sheet: WordSheet, script: Script, frame: Frame, front: Rect): Name => {
   const { vw, vh, safe } = frame;
   const [left, right] = wordsOf(script);
   const [l, r] = pairOf(sheet, [left, right]);
   const urdu = script === 'urdu';
-  const [behindLeft, behindRight] = [TUCK[left] * lineOf(frame), TUCK[right] * lineOf(frame)];
-  const room = front.x - edgeOf(vw) - Math.max(safe.left, safe.right);
-  const [top, floor] = [front.y + 0.012 * vh, vh - captionRoom(frame)];
+  const gap = GAP * lineOf(frame);
+  const room = front.x - gap - edgeOf(vw) - Math.max(safe.left, safe.right);
+  // a low painting hangs in the middle, but its place begins where all of them do
+  const [top, floor] = [Math.min(front.y, frame.folio.y) + 0.012 * vh, vh - captionRoom(frame)];
   const tallest = Math.max(l.h, r.h);
-  const em = Math.min(
-    (room + behindLeft) / l.w, (room + behindRight) / r.w,
-    Math.min(vh * (urdu ? 0.62 : 0.4), floor - top) / tallest,
-  );
+  const em = Math.max(SMALLEST, Math.min(vh * SIZE[script].wide, room / l.w, room / r.w, (floor - top) / tallest));
   const half = (tallest * em) / 2;
   const middle = clamp(front.y + front.h / 2, top + half, floor - half);
   // Latin words share a baseline; Urdu words are balanced around the same height
   const y = (word: Sized): number => (urdu ? middle : middle + (rise(l) - rise(word)) * em);
   return [
-    placed(l, sheet, front.x + behindLeft - (l.w * em) / 2, y(l), em),
-    placed(r, sheet, front.x + front.w - behindRight + (r.w * em) / 2, y(r), em),
+    placed(l, sheet, front.x - gap - (l.w * em) / 2, y(l), em),
+    placed(r, sheet, front.x + front.w + gap + (r.w * em) / 2, y(r), em),
   ];
 };
 
@@ -104,7 +105,7 @@ const aboveAndBelow = (sheet: WordSheet, script: Script, frame: Frame, front: Re
   const { word, lower, gap } = stackOf(frame);
   const [a, b] = pairOf(sheet, downwards(script));
   const fit = ({ w, h }: Sized, room: Rect): number => Math.min(room.w / w, room.h / h);
-  const em = Math.min(fit(a, word), fit(b, lower));
+  const em = Math.min(SIZE[script].stacked * frame.vw, fit(a, word), fit(b, lower));
   return [
     placed(a, sheet, frame.vw / 2, word.y + word.h / 2, em),
     placed(b, sheet, frame.vw / 2, front.y + front.h + gap + (b.h * em) / 2, em),
@@ -127,8 +128,8 @@ export const nameInCorner = (sheet: WordSheet, script: Script, frame: Frame): Na
   const room = stacked ? vw - edge - edgeOf(vw) - safe.right - 84 : roomsOf(frame).left * 0.97 - edge - 20;
   if (script === 'latin' && !stacked) {
     const [first, second] = words;
-    const em = Math.min(clamp(vw * 0.139, 110, 250), room) / first.w;
-    const line = (low ? 0.9 : 0.94) * em;
+    const em = Math.min(clamp(vw * 0.104, 96, 190), room) / first.w;
+    const line = (low ? 0.82 : 0.86) * em;
     const y = above + (first.h * em) / 2;
     return [
       placed(first, sheet, edge + (first.w * em) / 2, y, em),

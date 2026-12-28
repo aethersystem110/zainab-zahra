@@ -1,0 +1,17 @@
+{
+  "title": "As Above So Below",
+  "date": "2026",
+  "medium": "gouache and watercolour on wasli",
+  "dimensions": "8.5” x 6.5”",
+  "size": { "width": 165, "height": 216 },
+  "description": "Bands of cream and ochre run down from the left across upright stripes of dark blue, sand and brown. On the left the blue fades to grey.",
+  "colours": { "page": "#e1e4e2", "paint": "#5f8199", "name": "#8c6f2b", "ink": "#1c3043" },
+  "letters": { "zoom": 6, "left": [0.625, 0.968], "right": [0.625, 0.032] },
+  "pigments": [
+    { "name": "dark yellow", "hex": "#92742e" },
+    { "name": "dark blue", "hex": "#274158" },
+    { "name": "beige", "hex": "#d0c8a3" },
+    { "name": "dull yellow", "hex": "#baa16b" },
+    { "name": "blue green", "hex": "#516870" }
+  ]
+}

@@ -8,7 +8,7 @@ import type { Site, WorkFile } from '../src/core/types.ts';
 /** What the sentences draw on. A Work and a WorkFile both fit. */
 export type FactSource = Pick<
   WorkFile,
-  'title' | 'detailOf' | 'date' | 'place' | 'medium' | 'size' | 'standIn' | 'description'
+  'title' | 'detailOf' | 'date' | 'place' | 'medium' | 'dimensions' | 'size' | 'standIn' | 'description'
 >;
 
 /** A sentence in which some of the words are a link. */
@@ -42,9 +42,9 @@ const millimetres = (n: number): string => String(n >= 20 ? Math.round(n) : Math
 export const sizeText = (size: { readonly width: number; readonly height: number }): string =>
   `${millimetres(size.width)} by ${millimetres(size.height)} mm`;
 
-/** For words that are shown: keeps "310 by 254 mm" and "about 1760" in one piece when the line ends. */
+/** For words that are shown: keeps "310 by 254 mm", "8.5” x 6.5”" and "about 1760" in one piece when the line ends. */
 export const together = (text: string): string =>
-  text.replace(/\d[\d.]* by \d[\d.]* (mm|pixels)|\babout (?=\d)/g, (words) => words.replaceAll(' ', '\u00a0'));
+  text.replace(/\d[\d.]* by \d[\d.]* (mm|pixels)|\d[\d.]*[”"]? x \d[\d.]*|\babout (?=\d)/g, (words) => words.replaceAll(' ', '\u00a0'));
 
 /** What is known about a painting, as sentences, in the order in which it is told. */
 export interface Facts {
@@ -65,11 +65,23 @@ const detail = ({ title, detailOf, size }: FactSource): string | undefined => {
 
 const sentences = (...texts: readonly (string | undefined)[]): readonly string[] => texts.filter(filled).map(sentence);
 
+/** A title is written as she writes it, also at the start of a sentence: "retrograde", not "Retrograde". */
+const titled = (title: string): string => (/[.!?]$/.test(title.trim()) ? title.trim() : `${title.trim()}.`);
+
+/** Size and material. In her own words they are one sentence, so that nothing in them changes. */
+const matterOf = ({ size, dimensions, detailOf, medium }: FactSource): readonly string[] =>
+  filled(dimensions)
+    ? sentences([dimensions.trim(), medium?.trim()].filter(filled).join(', '))
+    : sentences(size && !detailOf ? sizeText(size) : undefined, medium);
+
 export const factsOf = (work: FactSource): Facts => ({
   what: sentences(detail(work), work.standIn?.painter),
   origin: sentence([work.place, work.date].filter(filled).join(', ')),
-  matter: sentences(work.size && !work.detailOf ? sizeText(work.size) : undefined, work.medium),
+  matter: matterOf(work),
 });
+
+/** The same as a label beside the painting, which ends without a full stop: her words end where she ends them. */
+export const asLabel = (sentencesOfOne: readonly string[]): string => sentencesOfOne.join(' ').replace(/\.$/, '');
 
 export const factsLine = (work: FactSource): string => {
   const { what, origin, matter } = factsOf(work);
@@ -131,7 +143,7 @@ export const lengthsOf = (work: FactSource & Pick<WorkFile, 'note'>): Lengths =>
 
 /** For whoever cannot see it. The people in the rest of a painting have no place in the words about a detail. */
 export const altText = ({ title, description }: FactSource): string =>
-  filled(description) ? sentences(title, description).join(' ') : title;
+  filled(description) ? [titled(title), ...sentences(description)].join(' ') : title;
 
 /**
  * What a screen reader says when a painting comes to the front: as much as the page shows of it, from the deck or
@@ -139,8 +151,8 @@ export const altText = ({ title, description }: FactSource): string =>
  */
 export const spokenText = (work: FactSource, opened: boolean): string => {
   const source = standInSentence(work, opened);
-  const seen = sentences(work.title, source ? plain(source) : undefined, work.description);
-  return [...seen, opened ? factsLine(work) : factsOf(work).origin].join(' ');
+  const seen = sentences(source ? plain(source) : undefined, work.description);
+  return [titled(work.title), ...seen, opened ? factsLine(work) : factsOf(work).origin].join(' ');
 };
 
 /** Accepts "name", "@name" and the address of the profile. */

@@ -1,0 +1,16 @@
+{
+  "title": "Mimic",
+  "date": "2026",
+  "medium": "watercolour on wasli",
+  "dimensions": "8.5” x 6.5”",
+  "size": { "width": 165, "height": 216 },
+  "description": "Grey-green bars with dark bands slant across a pale wall towards a post on the right. Behind them the shadow of a crooked pole with short pegs shows through.",
+  "colours": { "page": "#dfe0d2", "paint": "#8d947b", "name": "#747a62", "ink": "#262b25" },
+  "letters": { "zoom": 6, "left": [0.931, 0.543], "right": [0.931, 0.883] },
+  "pigments": [
+    { "name": "grey green", "hex": "#878b74" },
+    { "name": "dark grey green", "hex": "#4e5746" },
+    { "name": "dull green", "hex": "#6a6c57" },
+    { "name": "dark grey", "hex": "#393e37" }
+  ]
+}

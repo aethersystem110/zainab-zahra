@@ -1,0 +1,16 @@
+{
+  "title": "4pm",
+  "date": "2026",
+  "medium": "gouache on wasli",
+  "dimensions": "8.5” x 6.5”",
+  "size": { "width": 165, "height": 216 },
+  "description": "Afternoon light falls through a railing onto a balcony floor and leaves long yellow bars between grey-green shadows. Above the rail is a pale green sky.",
+  "colours": { "page": "#e2e7db", "paint": "#8fb096", "name": "#c6bf74", "ink": "#26342b" },
+  "letters": { "zoom": 7, "left": [0.097, 0.479], "right": [0.264, 0.521] },
+  "pigments": [
+    { "name": "pale yellow", "hex": "#dcd58d" },
+    { "name": "dull green", "hex": "#635f2f" },
+    { "name": "dull yellow", "hex": "#9f9d64" },
+    { "name": "pale green", "hex": "#a8bea7" }
+  ]
+}
