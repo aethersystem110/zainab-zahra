@@ -20,13 +20,12 @@ struct Page {
   vec3 page, paint, name, ink;
   vec4 word[2];                            // left, top, width, height of the word's cell
   vec2 cell[2];
-  vec4 spot[2];                            // centre u v inside the half, half (0 or 1), half the written word in px
+  vec2 spot[2];                            // centre u v inside the half of letters.webp that fills the word
   vec4 span;                               // half width, half height, enlarged painting width in px, how much of it shows
-  vec4 lens;                               // u, v, aspect, amount
   float line;                              // unit of the outline in px
 };
 uniform Page uPage[2];
-uniform sampler2D uLetters0, uLetters1, uLens0;
+uniform sampler2D uLetters0, uLetters1;
 float edgeOf(vec2 px, vec4 r, vec2 cell) {
   vec2 uv = (px - r.xy) / r.zw;
   if (any(lessThan(uv, vec2(.002))) || any(greaterThan(uv, vec2(.998)))) return -99.;
@@ -42,17 +41,10 @@ vec3 letters(int i, vec2 uv, float across) {
 vec3 filling(int i, int side, vec2 px) {
   Page p = uPage[i];
   vec2 off = (px - p.word[side].xy - p.word[side].zw * .5) / p.span.z;
-  vec2 uv = p.spot[side].xy + off / p.span.xy;
+  vec2 uv = p.spot[side] + off / p.span.xy;
   uv = clamp(1. - abs(1. - mod(uv, 2.)), .004, .996);
-  vec3 c = mix(p.name, letters(i, vec2(uv.x, (uv.y + p.spot[side].z) * .5), p.span.x * p.span.z), p.span.w);
-  c = mix(c, p.ink, .2);                   // thin letters need a drop of ink in their colour to be read
-  if (i == 0 && p.lens.w > 0.) {
-    // the spot under the pointer lies between the words, so the second goes on where the first one ends
-    vec2 at = p.lens.xy + (off + vec2(p.spot[side].w / p.span.z, 0.)) * vec2(1., 1. / p.lens.z);
-    float lod = max(0., log2(float(textureSize(uLens0, 0).x) / (p.span.z * uDpr)) - .4);
-    c = mix(c, textureLod(uLens0, 1. - abs(1. - mod(at, 2.)), lod).rgb, p.lens.w);
-  }
-  return c;
+  vec3 c = mix(p.name, letters(i, vec2(uv.x, (uv.y + float(side)) * .5), p.span.x * p.span.z), p.span.w);
+  return mix(c, p.ink, .38);               // small thin letters need ink in their colour to be read
 }
 // how wet the paint is at a place, a while after the strokes have gone over it. Before that it is fresh
 float wetness(vec2 px) {

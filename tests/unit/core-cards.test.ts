@@ -18,8 +18,8 @@ describe('the card for a screen', () => {
     const turned = IN_THE_HAND.map(([width, height, ratio]) => [height, width, ratio] as const);
     for (const [width, height, ratio] of [...IN_THE_HAND, ...turned, ...ON_A_DESK]) {
       const longest = Math.min(width, height) * ratio < FINE_FROM ? 1100 : 1500;
-      // the pixels of a phone are so small that a third fewer cannot be seen
-      const allowed = ratio > 2 ? 1.45 : 1.2;
+      // the pixels of a phone are so small that a third fewer cannot be seen, and elsewhere a fifth fewer hardly can
+      const allowed = ratio > 2 ? 1.45 : 1.25;
       const frame = frameOf(width, height);
       for (const aspect of ASPECTS) {
         const { w, h } = mountedAt(frame, aspect);

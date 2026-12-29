@@ -4,9 +4,8 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { mirrored, writeOg, type OgSource } from '../../scripts/lib/og.ts';
-import { OG, RULED, ogLayout, scriptAt } from '../../scripts/lib/og-layout.ts';
+import { GAP, OG, RULED, ogLayout, scriptAt } from '../../scripts/lib/og-layout.ts';
 import { distanceAt, readWords } from '../../scripts/lib/words.ts';
-import { GAP } from '../../src/core/name.ts';
 
 const words = await readWords(join(import.meta.dirname, '../../assets'));
 const ruled = RULED.reduce((sum, { pixels }) => sum + pixels, 0);

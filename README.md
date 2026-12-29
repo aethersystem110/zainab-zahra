@@ -83,7 +83,7 @@ side and the numbers of each spot.
 ## The picture
 
 - Scan at 1200 ppi (pixels per inch) or more and save a JPG of high quality. Visitors can come closer until brush marks
-  fill the window, and her name is filled with enlarged details of the scan.
+  fill the window, and her name takes its colours from enlarged details of the scan.
 - An iPhone saves its photos as HEIC, which the site cannot read, not even under the name `painting.jpg`. Export the
   photo as JPG first.
 - The longest side needs at least 1200 pixels. Under 2400 it looks soft. The site makes the smaller sizes itself.
@@ -112,7 +112,7 @@ side and the numbers of each spot.
 | `standIn` | Only for a museum painting: the painter if the museum names one, the museum, its number there, its page and the licence. Without this field the site presents the painting as hers. |
 | `crop` | Shows only a part of `painting.jpg`: left, top, right and bottom, each between 0 and 1. |
 | `colours` | `page` is the whole page, light and quiet. `paint` is the stronger colour it is thrown in, and can be left out. `name` is the line around the painting, `ink` the text. The text has to be easy to read on the page, otherwise the site is not built. Taken from the painting when left out. |
-| `letters` | The spots of the painting that fill her name, `left` and `right` of the painting: how far from the left edge and from the top, each between 0 and 1. Her letters are thin, so a spot of one dark colour is best. `zoom` is how much they are enlarged, from 2 to 14. Taken from the painting when left out. |
+| `letters` | The spots of the painting that fill her name, `left` for the word on the left and `right` for the other: how far from the left edge and from the top, each between 0 and 1. Her letters are thin, so a spot of one dark colour is best. `zoom` is how much they are enlarged, from 2 to 14. Taken from the painting when left out. |
 | `pigments` | Three to six colours of the painting for visitors to pick, each with a plain name. A colour that is almost the colour of the page, or hardly in the painting, is left out. Taken from the painting when left out. |
 
 `content/site.json`, one for the whole site:
@@ -120,7 +120,7 @@ side and the numbers of each spot.
 | Field | Meaning |
 | --- | --- |
 | `url` | The address of the site, with a slash at the end. |
-| `name`, `nameUrdu` | Her name in both scripts. The large letters are a picture that `scripts/bake-words.mjs` makes. |
+| `name`, `nameUrdu` | Her name in both scripts. The letters at the upper right are a picture that `scripts/bake-words.mjs` makes. |
 | `description` | One sentence for link previews and search engines. |
 | `listed` | See "Search engines". |
 | `contact` | `email` and `instagram`, for example `"instagram": "name"`. `null` leaves the line out. |

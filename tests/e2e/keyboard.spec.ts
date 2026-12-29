@@ -36,10 +36,11 @@ test('a shared link to a painting starts at that painting, and leaves it for the
   await open(page, './work/reverb/');
   // the list under the page would come first, with paintings that cannot be seen
   await expect(page.locator('#main')).toHaveJSProperty('inert', true);
-  await press(page, 'Tab');
-  await expect(page.locator('#ui .home')).toBeFocused();
+  // from left to right: Close, then her name
   await press(page, 'Tab');
   await expect(page.getByRole('button', { name: 'Close' })).toBeFocused();
+  await press(page, 'Tab');
+  await expect(page.locator('#ui .home')).toBeFocused();
   await page.getByRole('button', { name: 'Next' }).focus();
   await press(page, 'Enter', 'Escape');
   const slug = await page.evaluate(() => document.activeElement?.closest<HTMLElement>('.works .work')?.dataset['slug']);
@@ -60,6 +61,8 @@ test('the keyboard goes from Close to the title, and through everything else bef
   await tabTo(page, '#ui .caption h2 a');
   await press(page, 'Enter');
   await expect(page.getByRole('button', { name: 'Close' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#ui .home')).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.locator('#ui .caption h2 a')).toBeFocused();
   await tabTo(page, '#ui .dab');

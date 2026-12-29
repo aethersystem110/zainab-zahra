@@ -12,20 +12,6 @@ const tidy = (value: number): number => Math.round(value * 1e4) / 1e4;
 
 export const aspectOf = (work: Work): number => tidy(work.aspect);
 
-/**
- * How letters.webp lies behind her name: its width and height in widths of the painting, and the two spots
- * that belong in the middle of a word, in shares of the file. The half for the left word is the upper one.
- */
-export const letterStyle = ({ letters: { zoom, left, right } }: Work): string =>
-  [
-    `--wide:${tidy(left.w * zoom)}`,
-    `--high:${tidy(2 * left.h * zoom)}`,
-    `--left-x:${tidy(left.u)}`,
-    `--left-y:${tidy(left.v / 2)}`,
-    `--right-x:${tidy(right.u)}`,
-    `--right-y:${tidy((1 + right.v) / 2)}`,
-  ].join(';');
-
 export interface Choice {
   readonly srcset: string;
   readonly sizes: string;

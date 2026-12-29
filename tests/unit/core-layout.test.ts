@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-  aboutAt, captionRoom, crowdsText, DEPTH, fadeAt, FOLIO, folioAt, frameOf, hasRoom, headroomOf, leavesWindow, LONGEST, MOST, mountedAt, NO_INSETS,
-  openedPainting, openedPicture, paintingAt, pictureOn, roomsOf, stackOf, wayOut, wordsFrom, type AboutPlace, type Frame,
+  aboutAt, crowdsText, DEPTH, fadeAt, FOLIO, folioAt, frameOf, hasRoom, headOf, headroomOf, leavesWindow, LONGEST, MOST, mountedAt, NO_INSETS,
+  openedPainting, openedPicture, paintingAt, pictureOn, roomsOf, wayOut, wordsFrom, type Frame,
 } from '../../src/core/layout.ts';
+import type { Rect } from '../../src/core/math.ts';
 import {
-  allFinite, ASPECTS, failing, FRAMES, freeIn, LAPTOP, liesIn, LONG, NOTCHED, overlap, pieceOf, SHORT, STACKED, TEXTS, TOLD,
+  allFinite, ASPECTS, failing, FRAMES, freeIn, LAPTOP, liesIn, LONG, nameOf, NOTCHED, overlap, pieceOf, SHORT, STACKED, TEXTS, TOLD,
   WIDE, windowOf,
 } from './core.fixture.ts';
 
@@ -26,8 +27,8 @@ describe('the front folio', () => {
     }
   });
 
-  it('leaves the text its place on a phone', () => {
-    expect(failing(STACKED, (f) => f.folio.y + f.folio.h <= f.vh - FOOT)).toEqual([]);
+  it('leaves the text its place on a phone, whatever is mounted on it', () => {
+    expect(failing(STACKED, (f) => everyAspect((a) => paintingAt(f, a).y + paintingAt(f, a).h <= f.vh - FOOT))).toEqual([]);
   });
 
   it('keeps every picture inside its paper and true to its proportions', () => {
@@ -50,12 +51,33 @@ describe('the painting in front', () => {
     for (const [vw, vh] of [[390, 844], [375, 812], [412, 915], [430, 932]] as const) {
       expect(mountedAt(frameOf(vw, vh), 8.5 / 6.5).w / vw, `${vw} x ${vh}`).toBeGreaterThan(0.86);
     }
+    // where the window is not that high for its width, it takes what her name and the words leave
+    for (const [vw, vh] of [[375, 667], [360, 640], [768, 1024], [820, 1180]] as const) {
+      expect(mountedAt(frameOf(vw, vh), 8.5 / 6.5).h / vh, `${vw} x ${vh}`).toBeGreaterThan(0.58);
+    }
   });
 
-  it('is whole in every window, whichever way it lies, and leaves her name a place beside it', () => {
-    expect(failing(FRAMES, (f) => everyAspect((a) => liesIn(paintingAt(f, a), windowOf(f))))).toEqual([]);
-    expect(failing(WIDE, (f) => everyAspect((a) => paintingAt(f, a).w <= 0.7 * f.vw))).toEqual([]);
+  it('hangs with its pile between her name and the words of a phone, no nearer to the one than to the other', () => {
+    for (const f of STACKED) {
+      const [top, painting] = [folioAt(5, f).y, paintingAt(f, 8.5 / 6.5)];
+      const [above, below] = [top - headOf(f), wordsFrom(f) - painting.y - painting.h];
+      expect(above, nameOf(f)).toBeGreaterThanOrEqual(0);
+      expect(below, nameOf(f)).toBeGreaterThan(8);
+      expect(Math.abs(above - below), nameOf(f)).toBeLessThan(0.06 * f.vh);
+    }
   });
+
+  it('is whole in every window, whichever way it lies', () => {
+    expect(failing(FRAMES, (f) => everyAspect((a) => liesIn(paintingAt(f, a), windowOf(f))))).toEqual([]);
+  });
+});
+
+it('the words beside a deck have a column in which one can read, and otherwise they stand below it', () => {
+  const small = [[490, 470], [505, 470], [450, 417], [540, 480]].map(([vw, vh]) => frameOf(vw!, vh!));
+  expect(failing([...FRAMES, ...small].filter((f) => !f.stacked), (f) => f.folio.x >= 120)).toEqual([]);
+  expect(small.map((f) => f.stacked)).toEqual([true, true, true, true]);
+  // phones on their side and laptops keep their words beside it
+  expect([[568, 320], [667, 375], [844, 390], [1024, 640], [1024, 768], [1280, 720]].map(([vw, vh]) => frameOf(vw!, vh!).stacked)).toEqual(Array(6).fill(false));
 });
 
 describe('the folios behind', () => {
@@ -74,9 +96,9 @@ describe('the folios behind', () => {
     }
   });
 
-  it('have room to come up, but not out of the window or into the word above them', () => {
+  it('have room to come up, but not out of the window or into her name', () => {
     for (const f of FRAMES) {
-      const roof = f.stacked ? stackOf(f).word.y + stackOf(f).word.h : 0;
+      const roof = f.stacked ? headOf(f) : 0;
       for (const depth of depths) expect(folioAt(depth, f).y - headroomOf(depth, f)).toBeGreaterThanOrEqual(Math.min(roof, folioAt(depth, f).y));
       expect(headroomOf(1, f)).toBeGreaterThan(8);
     }
@@ -186,35 +208,31 @@ describe('an opened picture', () => {
 });
 
 describe('the text about her', () => {
-  const always = (holds: (place: AboutPlace, text: number, f: Frame) => boolean, frames = FRAMES): readonly string[] =>
+  const always = (holds: (back: Rect, text: number, f: Frame) => boolean, frames = FRAMES): readonly string[] =>
     failing(frames, (f) => TEXTS.every((text) => holds(aboutAt(f, text), text, f)));
 
   it('lies whole inside the window, in lines that are long enough to read', () => {
-    expect(always(({ back }, _, f) => liesIn(back, windowOf(f)) && back.w >= 240 && back.w <= 620)).toEqual([]);
+    expect(always((back, _, f) => liesIn(back, windowOf(f)) && back.w >= 240 && back.w <= 620)).toEqual([]);
   });
 
   it('has a page exactly as high as itself, or as high as the window allows', () => {
-    expect(always(({ back }, text, f) => back.h === text || (back.h < text && back.h >= Math.min(280, f.vh * 0.6)))).toEqual([]);
+    expect(always((back, text, f) => back.h === text || (back.h < text && back.h >= Math.min(280, f.vh * 0.6)))).toEqual([]);
   });
 
   it('leaves the menu at the lower edge free', () => {
-    expect(always(({ back }, _, f) => {
+    expect(always((back, _, f) => {
       const menu = f.stacked ? { x: 0, y: f.vh - 48, w: f.vw, h: 48 } : { x: f.vw - 292, y: f.vh - 46, w: 292, h: 46 };
       return !overlap(back, menu);
     })).toEqual([]);
   });
 
-  it('leaves her large name in its place in the windows most people have', () => {
-    // with the height the text has there today
-    const usual = [
-      [1280, 720, 600], [1366, 768, 600], [1440, 900, 600], [1920, 1080, 660],
-      [390, 844, 520], [412, 915, 500], [768, 1024, 460], [1024, 1366, 500],
-    ] as const;
-    for (const [vw, vh, text] of usual) expect(aboutAt(frameOf(vw, vh), text).crowded, `${vw} x ${vh}`).toBe(false);
-  });
-
-  it('keeps its page inside what her name stands around', () => {
-    expect(always(({ back, front }) => liesIn(back, front))).toEqual([]);
+  it('lies in the middle of the windows most people have', () => {
+    for (const [vw, vh] of [[1280, 720], [1366, 768], [1440, 900], [1920, 1080], [390, 844], [768, 1024]] as const) {
+      for (const text of TEXTS) {
+        const { x, w } = aboutAt(frameOf(vw, vh), text);
+        expect(Math.abs(2 * x + w - vw), `${vw} x ${vh}`).toBeLessThan(1);
+      }
+    }
   });
 });
 
@@ -223,11 +241,11 @@ describe('a window that the camera or a bar covers in part', () => {
     expect(failing(NOTCHED, (f) => everyAspect((a) => liesIn(paintingAt(f, a), freeIn(f))))).toEqual([]);
   });
 
-  it('keeps the words at the bottom above the bar, and the painting above the words', () => {
+  it('keeps the words at the bottom above the bar, and the painting above the words and below her name', () => {
     const upright = NOTCHED.filter((f) => f.stacked);
     expect(failing(upright, (f) => everyAspect((a) => {
-      const words = f.vh - f.safe.bottom - FOOT;
-      return wordsFrom(f) <= words && stackOf(f).lower.y + stackOf(f).lower.h <= words + 0.001 && paintingAt(f, a).y > f.safe.top;
+      const [words, { y, h }] = [f.vh - f.safe.bottom - FOOT, paintingAt(f, a)];
+      return wordsFrom(f) <= words && y + h <= wordsFrom(f) && y > headOf(f) && headOf(f) > f.safe.top + 40;
     }))).toEqual([]);
   });
 
@@ -245,11 +263,11 @@ describe('a window that the camera or a bar covers in part', () => {
 
   it('keeps the text about her in its free part, and the menu free', () => {
     expect(failing(NOTCHED, (f) => TEXTS.every((text) => {
-      const { back, front } = aboutAt(f, text);
+      const back = aboutAt(f, text);
       const menu = f.stacked
         ? { x: 0, y: f.vh - f.safe.bottom - 48, w: f.vw, h: 48 }
         : { x: f.vw - f.safe.right - 292, y: f.vh - f.safe.bottom - 46, w: 292, h: 46 };
-      return liesIn(back, freeIn(f)) && liesIn(back, front) && !overlap(back, menu);
+      return liesIn(back, freeIn(f)) && !overlap(back, menu);
     }))).toEqual([]);
   });
 
@@ -274,7 +292,6 @@ describe('text that someone reads larger than usual', () => {
       if (usual.stacked) {
         for (const opened of [undefined, ...TOLD]) expect(wordsFrom(large, opened)).toBeLessThan(wordsFrom(usual, opened));
       } else {
-        expect(captionRoom(large)).toBeGreaterThan(captionRoom(usual));
         expect(roomsOf(large).left).toBeGreaterThan(roomsOf(usual).left);
       }
     }
@@ -285,7 +302,7 @@ describe('text that someone reads larger than usual', () => {
       const picture = openedPicture(pieceOf(a), f);
       return liesIn(openedPainting(pieceOf(a), f), windowOf(f)) && !crowdsText(picture, LONGEST, f) && Math.max(picture.w / f.vw, picture.h / f.vh) >= 0.2;
     }))).toEqual([]);
-    expect(failing(roomy.filter((f) => f.stacked), (f) => stackOf(f).lower.y + stackOf(f).lower.h <= wordsFrom(f) + 0.001)).toEqual([]);
+    expect(failing(roomy.filter((f) => f.stacked), (f) => everyAspect((a) => paintingAt(f, a).y + paintingAt(f, a).h <= wordsFrom(f)))).toEqual([]);
   });
 
   it('has room beside the paintings on a phone up to half as large again, and on a computer up to twice as large', () => {

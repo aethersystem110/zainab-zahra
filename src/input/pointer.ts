@@ -66,7 +66,7 @@ export const listenToPointer = (canvas: HTMLCanvasElement, words: HTMLElement, m
     const at = contactOf(e);
     window.clearTimeout(resting);
     take(handDown(hand, machine.state(), at, e.timeStamp));
-    // a mouse magnifies wherever it goes; a finger has to ask for it
+    // the painting leans towards a mouse wherever it goes; a finger has to ask for it
     if (e.pointerType !== 'mouse') resting = window.setTimeout(() => take(handRests(hand, machine.state(), under(at))), REST_MS);
   };
 

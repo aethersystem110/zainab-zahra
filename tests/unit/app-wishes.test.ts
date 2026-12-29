@@ -15,7 +15,7 @@ test('wishes begin with the front work and hold no duplicates, for any number of
       expect(wishes.every((w) => w.work >= 0 && w.work < count)).toBe(true);
       const { work } = wishes[0]!;
       const own = wishes.filter((w) => w.work === work).map((w) => w.part);
-      expect(own).toEqual(v.state.mode === 'work' ? ['card', 'full', 'letters'] : ['card', 'letters', ...(v.state.lensOn ? ['full'] : [])]);
+      expect(own).toEqual(v.state.mode === 'work' ? ['card', 'full', 'letters'] : ['card', 'letters', ...(v.state.near ? ['full'] : [])]);
       expect(wishes.filter((w) => w.turn === 0).every((w) => w.work === work)).toBe(true);
     }
     v.doesNow((s, now) => act.letGo(s, 0, now)).waits(3);
@@ -40,7 +40,7 @@ test('the full scan is only asked for when somebody looks closely, and then for 
   expect(wishesOf(v.state)[1]!.part).toBe('full');
   v.does(act.close).settle();
   expect(scans()).toEqual([]);
-  expect(v.does((s) => ({ ...s, lensOn: true })) && scans()).toEqual([4]);
+  expect(v.does((s) => ({ ...s, near: true })) && scans()).toEqual([4]);
 });
 
 test('a scan that holds no more than the card is not asked for', () => {

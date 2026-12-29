@@ -3,10 +3,10 @@ import type { Pose } from '../../src/core/compose.ts';
 import { deckAt, deckIsStill, follow, tickDeck, type Deck } from '../../src/core/deck.ts';
 import { groundAt } from '../../src/core/ground.ts';
 import {
-  aboutAt, frameOf, LONGEST, MOST, NO_INSETS, paintingAt, type Frame, type Insets, type Lengths, type Piece,
+  aboutAt, frameOf, LONGEST, MOST, NO_INSETS, type Frame, type Insets, type Lengths, type Piece,
 } from '../../src/core/layout.ts';
 import type { Rect } from '../../src/core/math.ts';
-import { placeWords, type WordId, type WordSheet } from '../../src/core/name.ts';
+import { nameAt, type WordId, type WordSheet } from '../../src/core/name.ts';
 import { sequenceOf } from '../../src/core/sequence.ts';
 import type { Script } from '../../src/core/types.ts';
 import { FIT } from '../../src/core/zoom.ts';
@@ -75,20 +75,15 @@ export const SHEET: WordSheet = JSON.parse(
   readFileSync(new URL('../../assets/words.json', import.meta.url), 'utf8'),
 ) as WordSheet;
 
-/**
- * What is really written, without the empty rim of each word's cell. front: what the words stand around.
- * corner: 0 = there, 1 = in the corner of the window.
- */
-export const writtenAround = (script: Script, frame: Frame, front: Rect, corner = 0): readonly [Rect, Rect] => {
-  const [one, other] = placeWords(SHEET, script, frame, front, corner).map(({ cell, rect }): Rect => {
+/** What is really written of her name, from left to right, without the empty rim of each word's cell. */
+export const writtenName = (script: Script, frame: Frame): readonly [Rect, Rect] => {
+  const [one, other] = nameAt(SHEET, script, frame).map(({ cell, rect }): Rect => {
     const id = (Object.keys(SHEET.words) as WordId[]).find((k) => String(SHEET.words[k].cell) === String(cell))!;
     const [w, h] = [rect.w * SHEET.words[id].width, rect.h * SHEET.words[id].height];
     return { x: rect.x + (rect.w - w) / 2, y: rect.y + (rect.h - h) / 2, w, h };
   });
   return [one!, other!];
 };
-export const writtenWords = (script: Script, frame: Frame, aspect: number, corner = 0): readonly [Rect, Rect] =>
-  writtenAround(script, frame, paintingAt(frame, aspect), corner);
 
 /** One step of the hand on a trackpad, from wherever the deck is. */
 export const scrollBy = (deck: Deck, pixels: number, now: number): Deck => follow(deck, deck.target, pixels, now);
@@ -108,7 +103,7 @@ export const poseWith = (change: Partial<Pose> = {}): Pose => ({
   open: 0,
   turned: 0,
   turnedSlot: Math.round(change.deck?.pos.x ?? 0),
-  back: aboutAt(change.frame ?? LAPTOP, TEXTS[1]).back,
+  back: aboutAt(change.frame ?? LAPTOP, TEXTS[1]),
   squared: 0,
   intro: 1,
   view: FIT,

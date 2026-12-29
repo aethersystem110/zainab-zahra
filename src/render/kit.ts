@@ -11,7 +11,7 @@ import type { Store } from './store.ts';
 /** Each picture has its fixed place, so programs are told only once where to look. */
 export const UNIT = {
   uNoise: 0, uWords: 1, uMask: 2, uField: 3, uLetters0: 4, uLetters1: 5,
-  uLens0: 6, uTex: 7, uFlow: 8, uFull: 9, uBrush: 10, uRough: 11,
+  uTex: 6, uFlow: 7, uFull: 8, uBrush: 9, uRough: 10,
 } as const;
 
 type ProgramName = 'brush' | 'paper' | 'stroke' | 'ground' | 'field' | 'card';

@@ -4,7 +4,7 @@ import type { Work } from '../src/core/types.ts';
 import { aboutText, altText, contactLinks, factsLine, standInSentence, together } from './facts.ts';
 import { el, escapeHtml } from './html.ts';
 import type { Page, PageData } from './page-list.ts';
-import { aspectOf, choiceOf, letterStyle, local } from './picture.ts';
+import { aspectOf, choiceOf, local } from './picture.ts';
 
 export const colourStyle = ({ colours }: Work): string =>
   `--page:${colours.page};--name:${colours.name};--ink:${colours.ink}`;
@@ -14,23 +14,10 @@ const lines = (...parts: readonly string[]): string => parts.filter(Boolean).joi
 const link = (href: string, text: string, current = false): string =>
   el('a', { href, 'aria-current': current ? 'page' : null }, escapeHtml(text));
 
-/** What the style sheet needs to set her name beside the first painting and to fill it with a detail. */
-const nameStyle = (work: Work, base: string): string =>
-  `--aspect:${aspectOf(work)};--drop:${work.colours.ink}33;--letters:url(${local(base, work.files.letters)});${letterStyle(work)}`;
-
-/** The first word and the rest, each marked with the half of the letters that fills it. */
-const words = (name: string, sides: readonly [string, string]): string => {
-  const [first = '', ...rest] = name.trim().split(/\s+/);
-  return [first, rest.join(' ')]
-    .map((word, i) => (word ? el('span', { class: sides[i] }, escapeHtml(word)) : ''))
-    .filter(Boolean)
-    .join(' ');
-};
-
 /** Her name, and for visitors without the painted version the way to the other pages. */
 const header = (page: Page, { site, base }: PageData): string => {
-  const urdu = el('span', { lang: 'ur', dir: 'rtl' }, words(site.nameUrdu, ['right', 'left']));
-  const home = el('a', { href: base }, `${words(site.name, ['left', 'right'])} ${urdu}`);
+  const urdu = el('span', { lang: 'ur', dir: 'rtl' }, escapeHtml(site.nameUrdu));
+  const home = el('a', { href: base }, `${escapeHtml(site.name)} ${urdu}`);
   const isTitle = page.route === 'deck' || page.route === 'about';
   const pages = [
     link(base, 'Paintings', page.route === 'deck'),
@@ -38,7 +25,7 @@ const header = (page: Page, { site, base }: PageData): string => {
   ].join(' ');
   return el(
     'header',
-    { class: 'site', style: page.route === 'missing' ? null : nameStyle(page.work, base) },
+    { class: 'site' },
     lines(
       '',
       el(isTitle ? 'h1' : 'p', { class: 'name' }, home),

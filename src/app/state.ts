@@ -99,8 +99,8 @@ export interface AppState {
   readonly liftSlot: number | null;
   readonly tilt: readonly [number, number];
   readonly tiltTarget: readonly [number, number];
-  readonly lens: { readonly u: number; readonly v: number; readonly amount: number };
-  readonly lensOn: boolean;
+  /** The pointer or a resting finger is on the painting in front, so somebody may want to come closer. */
+  readonly near: boolean;
   /** How finely each visible folio is painted, by slot. */
   readonly detail: ReadonlyMap<number, number>;
   /** How much of her name is written. Its letters may arrive after the page. */
@@ -167,8 +167,7 @@ export const startState = ({ works, frame, calm, mode, work, pixelsPerMm }: Star
   liftSlot: null,
   tilt: [0, 0],
   tiltTarget: [0, 0],
-  lens: { u: 0.5, v: 0.5, amount: 0 },
-  lensOn: false,
+  near: false,
   detail: new Map(),
   written: 0,
   filled: new Map(),

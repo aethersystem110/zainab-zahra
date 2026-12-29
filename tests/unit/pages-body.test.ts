@@ -33,9 +33,13 @@ describe('the first page', () => {
     expect(name).toContain('<span lang="ur" dir="rtl">');
   });
 
-  it('marks which half of the letters fills each word, and Urdu starts on the right', () => {
-    expect(html).toContain('<span class="left">Zainab</span> <span class="right">Zahra</span>');
-    expect(html).toContain('<span class="right">زینب</span> <span class="left">زہرا</span>');
+  it('writes her name in one small line on every page, first in the page and without a picture', () => {
+    for (const file of ['index.html', 'about/index.html', 'work/dark-water/index.html', '404.html']) {
+      const [, header = ''] = /<header class="site">(.*?)<\/header>/s.exec(body(file)) ?? [];
+      expect(header, file).toContain('<a href="/zainab-zahra/">Zainab Zahra <span lang="ur" dir="rtl">زینب زہرا</span></a>');
+      expect(header.indexOf('class="name"'), file).toBeLessThan(`${header}<nav`.indexOf('<nav'));
+      expect(header, file).not.toMatch(/url\(|style=/);
+    }
   });
 
   it('lists every work once, in deck order, with its colours', () => {
@@ -54,12 +58,6 @@ describe('the first page', () => {
   it('lets the browser load each picture when it comes near', () => {
     expect(count(html, /<img/g)).toBe(3);
     expect(count(html, /loading="lazy" decoding="async"/g)).toBe(3);
-  });
-
-  it('tells the style sheet how high the first painting is and what fills her name', () => {
-    expect(html).toContain('<header class="site" style="--aspect:0.8194;--drop:#15131f33;--letters:url(/zainab-zahra/art/tiger-hunt/letters.webp);');
-    // 0.2 by 0.15 shown widths at an enlargement of 6, two halves above each other, a spot in the middle of each
-    expect(html).toContain(';--wide:1.2;--high:1.8;--left-x:0.5;--left-y:0.25;--right-x:0.5;--right-y:0.75"');
   });
 
   it('says where a stand-in comes from', () => {

@@ -17,10 +17,6 @@ export interface Ink {
 export interface PageDraw extends Ink {
   readonly work: number;
   readonly script: Script;
-  /** What her name stands around: the painting with its ruled lines, or the text about her. */
-  readonly front: Rect;
-  /** 0 = her name is large, at the deck. 1 = it is small, in the corner. */
-  readonly corner: number;
   /** How much of the painting shows inside the letters. */
   readonly filled: number;
 }
@@ -56,7 +52,6 @@ export interface SceneDraw {
   readonly trail: Trail | null;
   /** The opening: the first painting as a window full of dabs, before the page is brushed over it. */
   readonly field: { readonly work: number; readonly grow: number } | null;
-  readonly lens: { readonly u: number; readonly v: number; readonly amount: number };
   /** While the deck races its folios take the colour of the page, so that nothing flashes. */
   readonly air: { readonly colour: Rgb; readonly amount: number };
   readonly folios: readonly FolioPaint[];

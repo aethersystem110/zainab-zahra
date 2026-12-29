@@ -1,8 +1,8 @@
-/** One picture to judge suggestions by: her name filled with each spot, at the size it has on a laptop. */
+/** One picture to judge suggestions by: her name filled with each spot, larger than on the site, so that one can see it. */
 import sharp from 'sharp';
 import type { OverlayOptions } from 'sharp';
-import { frameOf, paintingAt } from '../../src/core/layout.ts';
-import { nameAt, wordsOf } from '../../src/core/name.ts';
+import { frameOf } from '../../src/core/layout.ts';
+import { widthInLetters, wordsOf } from '../../src/core/name.ts';
 import type { Colours, LetterWindow, Pigment, Point, Script } from '../../src/core/types.ts';
 import { hexToRgb, mix } from './colour.ts';
 import { mirrored, OUTLINE, OUTLINE_STRENGTH } from './og.ts';
@@ -59,14 +59,14 @@ async function fillFor({ picture, shown, card }: SheetSource, { at, zoom }: Cell
 }
 
 /** One word around its middle, as a picture with soft edges. */
-function drawWord(sheet: WordSheet, side: Side, script: Script, { detail, window }: Fill, { colours, shown }: SheetSource) {
+function drawWord(sheet: WordSheet, side: Side, script: Script, { detail, window }: Fill, { colours, shown, card }: SheetSource) {
   const index = SIDES.indexOf(side) as 0 | 1;
   const word = sheet.words[wordsOf(script)[index]];
   const frame = frameOf(SCREEN.width, SCREEN.height);
-  const { rect } = nameAt(sheet, script, frame, paintingAt(frame, shown.height / shown.width))[index];
-  const scale = rect.w / sheet.cell.w;
-  const width = Math.ceil(word.width * rect.w) + 6;
-  const height = Math.ceil(word.height * rect.h) + 6;
+  // as large beside the enlarged painting as on the site
+  const scale = card / widthInLetters(script, frame, shown.height / shown.width) / (word.em * sheet.cell.w);
+  const width = Math.ceil(word.width * sheet.cell.w * scale) + 6;
+  const height = Math.ceil(word.height * sheet.cell.h * scale) + 6;
   const ink = hexToRgb(colours.ink);
   const data = Buffer.alloc(width * height * 4);
   for (let i = 0; i < width * height; i++) {

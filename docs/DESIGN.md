@@ -9,18 +9,19 @@ quiet beside them.
 
 ## The first screen
 - A deck of album folios. The painting in front takes nearly four fifths of the height of a desk, or the width of a
-  phone. A painting that lies is as large as one that stands: it waits in the pile at the width of the others and grows
-  as it comes forward.
+  phone, and on a tablet or a small phone all that her name and the words leave. A painting that lies is as large as one
+  that stands: it waits in the pile at the width of the others and grows as it comes forward.
 - The front folio's margin **is** the page, so nothing is left of it but the ruled lines around the painting. The folios
   behind show as thin strips of their own pages, and the one just passed lies at the lower edge. No shadows, no rounded
   corners.
 - The page is **wasli**, the paper she paints on: a warm off-white, `#f0ebe1`, measured on the bare margins of her own
   sheets, with a chalky tooth and a speck here and there. On it lies a thin wash of one colour of the painting. All pages
   are light and near each other; the paint that makes them is not, see Motion.
-- Her name in *gulzar*, letters filled with a picture: thin ones, cut out of an enlarged detail of the front painting,
-  with a drop of ink in it so that they can be read. The two words stand left and right of the painting, a little way
-  off, so the painting is the space between her two names. On a phone one stands above the deck and one below. Latin and
-  Urdu alternate from folio to folio. There is no other logo.
+- Her name stands at the upper right, small and still, in line with the words below it: she wants it there. It is in the
+  same place and as large in every view, and nothing moves it. Latin and Urdu alternate from painting to painting and end
+  at the same point. It is *gulzar*, letters filled with a picture: thin ones, cut out of an enlarged detail of the front
+  painting, with ink in it so that they can be read. At this size one sees its colour and hardly more. There is no other
+  logo.
 - Bottom left: the title, the year, size and material, as she writes them. Bottom right: All, Miniatures, Abstracts,
   About. Nothing else. While nobody has said which painting is what, or all are of one kind, only About is there.
 - Page colours come out of the paintings, chosen by hand or by the build. It warns when the paint of a page would hardly
@@ -50,25 +51,25 @@ quiet beside them.
 - For people who ask their device for less motion, everything is a plain cut, at most one every 0.4 seconds.
 
 ## Touching it
-- Move over the painting: her name becomes the magnifying glass and shows that spot.
-- Move over the page: the pointer leaves short strokes of the wet paint of the next page.
+- Move over the painting: it leans towards the pointer.
+- Move over the page: the pointer leaves short strokes of the wet paint of the next page. Her name stays as it is, also
+  under them.
 - Move along the folios behind: they lift like a wave, and the one under the pointer says what it is. A click brings
   it forward.
-- Open a painting: come closer. Her name becomes small and goes to the upper left corner, the second word behind the
-  painting. There it is the way back to the deck. Scroll or pinch goes on until only brush marks are left, with a scale
-  bar in real millimetres. "Life size" shows the painting at its real size next to a bank card.
+- Open a painting: come closer. Her name is now the way back to the deck, and so is Close at the upper left. Scroll or
+  pinch goes on until only brush marks are left, with a scale bar in real millimetres. "Life size" shows the painting at
+  its real size next to a bank card.
 - Rest on a dab of colour: only that colour of the painting stays. A click makes it the page. A colour that would leave
   next to nothing of the painting is no dab: the build leaves it out.
-- About is the back of the folio: the front card turns over, and its back is as high as the text. Her name stands around
-  it as it stands around a painting, and goes to the corner only where there is no room.
+- About is the back of the folio: the front card turns over, and its back is as high as the text.
 - A trackpad push turns as many folios as it is long, and at least one; its echo turns nothing. A click of a wheel turns
   exactly one.
 
 ## With a finger
 - The folio sticks to the finger, up and down or to the side, and a flick is enough to turn it. A finger may start
   anywhere, also on words and buttons; there a tap does what they say.
-- Resting on the painting is the magnifying glass. Resting on the dabs and sliding along them shows one colour after the
-  other.
+- Under a finger that rests the painting leans towards it, until it moves on. Resting on the dabs and sliding along them shows one colour
+  after the other.
 - In an opened painting one tap comes three times closer and keeps the spot under the finger, two fingers do it by hand,
   and a painting that is thrown glides on. Pulling the whole painting down, or a tap on the bare page, puts it back.
 - Words and buttons keep clear of cameras and of the bar at the bottom of the screen.
@@ -106,7 +107,7 @@ Urdu is never letter-spaced and always marked `lang="ur" dir="rtl"`.
 Facts and plain verbs. No slogans, no invented biography. Titles, sizes and materials stand as she wrote them, also at
 the start of a line: retrograde, 8.5” x 6.5”, gouache on wasli.
 
-Should a museum painting ever stand in for one of hers again: her name stands around every painting, so it could pass for one of hers. That it is not
+Should a museum painting ever stand in for one of hers again: her name stands beside every painting, so it could pass for one of hers. That it is not
 her work is therefore the first thing its caption says. The title of its page, a shared link and the picture of that
 link say it too, and the text about her ends with whose the paintings are. All of this goes by itself with the last of
 them. A title names what can be seen, and the museum's title follows where only a part of a painting is shown.

@@ -173,12 +173,10 @@ const tickTouch = (state: AppState, now: number, dt: number): AppState => {
     const next = damp(from, to, rate, dt);
     return state.calm || Math.abs(next - to) < 0.0006 ? to : next;
   };
-  const { lens } = state;
   return {
     ...state,
     lifts: tickLifts(state, near),
     tilt: [near(state.tilt[0], state.tiltTarget[0], 9), near(state.tilt[1], state.tiltTarget[1], 9)],
-    lens: { ...lens, amount: near(lens.amount, state.lensOn ? 1 : 0, state.lensOn ? 7 : 4) },
     only: tickOnly(state, near, now),
   };
 };
@@ -263,9 +261,6 @@ export const isStill = (state: AppState, before: AppState): boolean =>
   state.only.kept === state.onlyHex &&
   state.only.amount === before.only.amount &&
   String(state.only.lab) === String(before.only.lab) &&
-  state.lens.amount === before.lens.amount &&
-  state.lens.u === before.lens.u &&
-  state.lens.v === before.lens.v &&
   same(state.lifts, before.lifts) &&
   state.tilt[0] === before.tilt[0] &&
   state.tilt[1] === before.tilt[1] &&

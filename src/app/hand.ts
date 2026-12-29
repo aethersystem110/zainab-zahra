@@ -130,15 +130,17 @@ export const handMoves = (hand: Hand, state: AppState, contact: Contact, spot: S
   if (!was) return [hand, state];
   const contacts = hand.contacts.map((c) => (c.id === contact.id ? contact : c));
   if (hand.doing === 'pinches') return pinched(hand, state, contacts);
-  if (hand.doing === 'looks') return [{ ...hand, contacts }, lookAt(state, spot, contact.x, contact.y)];
-  const going = hand.doing === 'waits' ? setOut(hand, state, contact) : hand;
+  const going = hand.doing === 'waits' || hand.doing === 'looks' ? setOut(hand, state, contact) : hand;
+  if (going.doing === 'looks') return [{ ...going, contacts }, lookAt(state, spot, contact.x, contact.y)];
   if (going.doing === 'waits' || going.doing === 'done') return [{ ...going, contacts }, state];
   const next: Hand = { ...going, contacts, speed: speedOf(hand, was, contact, now), last: now };
-  if (going.doing === 'moves') return [next, pan(state, contact.x - was.x, contact.y - was.y)];
-  return going.doing === 'turns' ? turned(next, state, contact, now) : pulledOut(next, state, contact);
+  // what leaned towards a finger that rested lies flat again as soon as that sets out
+  const here = hand.doing === 'looks' ? pointAway(state) : state;
+  if (going.doing === 'moves') return [next, pan(here, contact.x - was.x, contact.y - was.y)];
+  return going.doing === 'turns' ? turned(next, here, contact, now) : pulledOut(next, here, contact);
 };
 
-/** A finger rests where it came down. On the painting in front it is a magnifying glass until it is lifted. */
+/** A finger rests where it came down. The painting in front leans towards it until it is lifted or moves on. */
 export const handRests = (hand: Hand, state: AppState, spot: Spot): Moment => {
   const at = hand.contacts[0];
   const looks = at && hand.doing === 'waits' && hand.clicks && state.mode === 'deck' && spot.on === 'front';

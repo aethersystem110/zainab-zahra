@@ -1,5 +1,5 @@
 /** Where everything goes in the 1200 x 630 picture for shared links. */
-import { GAP, wordsOf } from '../../src/core/name.ts';
+import { wordsOf } from '../../src/core/name.ts';
 import type { Colours, Script } from '../../src/core/types.ts';
 import type { Rect, Size } from './windows.ts';
 import type { WordId, WordSheet } from './words.ts';
@@ -21,8 +21,10 @@ const PAINTING_WIDTH = 600;
 
 /** From the edge of the picture to the first letter. */
 const MARGIN = 34;
-/** Type sizes: her name is quiet beside the painting, as on the site, but it can still be read in a small preview. */
+/** Type sizes: larger than on the site, so that her name can still be read in a small preview. */
 const SIZE = { latin: 104, urdu: 132 } as const;
+/** Between each word and the painting, in widths of a painting that is 432 wide. */
+export const GAP = 22;
 /** From the frame to the line that says whose a museum painting is, and how high such a painting may be above it. */
 const BELOW = 15;
 const STAND_IN_HEIGHT = 496;
@@ -55,7 +57,7 @@ function placePainting(aspect: number, highest: number): Rect {
   return { left: (OG.width - width) / 2, top: (OG.height - height) / 2, width, height };
 }
 
-/** One word on each side of the painting, as on the site. */
+/** One word on each side of the painting. On the site her name is small, but here it says whose link this is. */
 function placeNames({ left, width }: Rect, script: Script, sheet: WordSheet): readonly [NamePlace, NamePlace] {
   const ids = wordsOf(script);
   const gap = (GAP * width) / 432;

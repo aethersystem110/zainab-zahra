@@ -1,8 +1,14 @@
+import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
+import type { Frame } from '../../src/core/layout.ts';
+import type { Rect } from '../../src/core/math.ts';
+import { nameAt, type WordSheet } from '../../src/core/name.ts';
+import type { Script } from '../../src/core/types.ts';
 
 interface DeckHandle {
   readonly state: () => {
     readonly mode: string;
+    readonly frame: Frame;
     readonly filter: string;
     readonly lifeSize: boolean;
     /** The colour of the palette that is shown alone. */
@@ -67,6 +73,30 @@ export const offPage = async (page: Page): Promise<number> => {
 
 /** Farther off than this, the page has another colour. */
 export const ROUGH = 9;
+
+const sheet = JSON.parse(readFileSync(new URL('../../assets/words.json', import.meta.url), 'utf8')) as WordSheet;
+
+/** Her name is painted, so it cannot be asked where it is. But the page and this test know it from the same place. */
+export const nameIn = async (page: Page, script: Script): Promise<Rect> => {
+  const frame = await page.evaluate(() => window.deck!.state().frame);
+  const [a, b] = nameAt(sheet, script, frame).map(({ written }) => written) as [Rect, Rect];
+  const y = Math.min(a.y, b.y);
+  return { x: a.x, y, w: b.x + b.w - a.x, h: Math.max(a.y + a.h, b.y + b.h) - y };
+};
+
+/** The share of a place on the page that is written on: every dot that is much darker than the page. */
+export const inkIn = async (page: Page, { x, y, w, h }: Rect): Promise<number> => {
+  const picture = await page.screenshot({ clip: { x, y, width: w, height: h }, type: 'png' });
+  return page.evaluate(async (data) => {
+    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+    const pen = Object.assign(document.createElement('canvas'), { width: bitmap.width, height: bitmap.height }).getContext('2d')!;
+    pen.drawImage(bitmap, 0, 0);
+    const dots = pen.getImageData(0, 0, bitmap.width, bitmap.height).data;
+    const [red, green, blue] = getComputedStyle(document.body).backgroundColor.match(/\d+/g)!.map(Number) as [number, number, number];
+    const written = Array.from({ length: dots.length / 4 }, (_, i) => red + green + blue - dots[4 * i]! - dots[4 * i + 1]! - dots[4 * i + 2]!).filter((dark) => dark > 150);
+    return (4 * written.length) / dots.length;
+  }, picture.toString('base64'));
+};
 
 /** One click of a mouse wheel over the page. */
 export const notch = async (page: Page, by = 1): Promise<void> => {

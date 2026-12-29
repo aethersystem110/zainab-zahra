@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { captionRoom, frameOf, wordsFrom } from '../../src/core/layout.ts';
-import { atRest, open } from './site.ts';
+import { frameOf, wordsFrom } from '../../src/core/layout.ts';
+import { atRest, nameIn, open } from './site.ts';
 
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 test.skip(({ isMobile }) => isMobile, 'The window of a phone keeps its size.');
@@ -8,12 +8,13 @@ test.skip(({ isMobile }) => isMobile, 'The window of a phone keeps its size.');
 /** Laptops, half a screen, a tablet and phones, upright and on their side. */
 const WINDOWS = [
   [1512, 900], [1366, 768], [1024, 640], [960, 950], [768, 1024], [390, 844], [320, 568], [277, 500], [480, 480], [844, 390],
-  [568, 320], [667, 375],
+  [568, 320], [667, 375], [1920, 270],
 ] as const;
 
-/** Which words lie on other words or on the painting, or stick out of the window. */
-const collisions = (page: Page): Promise<readonly string[]> =>
-  page.evaluate(() => {
+/** Which words lie on other words, on her name or on the painting, or stick out of the window. */
+const collisions = async (page: Page): Promise<readonly string[]> => {
+  const names = [await nameIn(page, 'latin'), await nameIn(page, 'urdu')];
+  return page.evaluate((written) => {
     const { mode } = document.documentElement.dataset;
     const boxes = (selector: string): readonly DOMRect[] =>
       [...document.querySelectorAll<HTMLElement>(`#ui ${selector}`)]
@@ -26,10 +27,13 @@ const collisions = (page: Page): Promise<readonly string[]> =>
         });
     const whole = (selector: string): readonly DOMRect[] =>
       [...document.querySelectorAll(`#ui ${selector}`)].map((node) => node.getBoundingClientRect());
+    // in a very low window there is no room for them
+    const dabs = document.querySelector('#ui .palette[data-off]') ? [] : whole('.dab');
     const parts: Readonly<Record<string, readonly DOMRect[]>> = {
+      'her name': written.map(({ x, y, w, h }) => new DOMRect(x, y, w, h)),
       caption: boxes('.caption :is(h2, p:not(.sr))'),
       ...(mode === 'work'
-        ? { tools: whole('.tools button'), colours: whole('.dab'), close: whole('.close'), painting: whole('.ring') }
+        ? { tools: whole('.tools button'), colours: dabs, close: whole('.close'), painting: whole('.ring') }
         : { menu: whole('.menu :is(a, button)'), painting: whole(mode === 'about' ? '.about-back' : '.ring') }),
     };
     const shared = (a: DOMRect, b: DOMRect): number =>
@@ -43,12 +47,13 @@ const collisions = (page: Page): Promise<readonly string[]> =>
           .filter((other) => parts[one]!.some((a) => parts[other]!.some((b) => shared(a, b) > 1.5)))
           .map((other) => `${one} on ${other}`)),
     ];
-  });
+  }, names);
+};
 
-/** Her name is painted, so it cannot be asked where it is. But the layout keeps it above this height. */
-const belowHerName = (width: number, height: number): number => {
+/** Below the deck of a stacked window the layout keeps a place for the words. In a wide one they grow upwards freely. */
+const placeForWords = (width: number, height: number): number => {
   const frame = frameOf(width, height);
-  return frame.stacked ? wordsFrom(frame) : height - captionRoom(frame);
+  return frame.stacked ? wordsFrom(frame) : 0;
 };
 
 const inEveryWindow = async (page: Page, view: 'opened' | 'deck' | 'about'): Promise<readonly string[]> => {
@@ -57,7 +62,7 @@ const inEveryWindow = async (page: Page, view: 'opened' | 'deck' | 'about'): Pro
     await page.setViewportSize({ width, height });
     await atRest(page, 90);
     const title = await page.locator('#ui .caption h2').boundingBox();
-    const over = view === 'deck' ? belowHerName(width, height) - title!.y : 0;
+    const over = view === 'deck' ? placeForWords(width, height) - title!.y : 0;
     const problems = [...(await collisions(page)), ...(over > 1 ? [`title ${Math.round(over)} px too high`] : [])];
     found.push(...problems.map((what) => `${view} at ${width} x ${height}: ${what}`));
   }

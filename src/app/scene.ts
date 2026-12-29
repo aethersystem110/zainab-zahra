@@ -2,9 +2,7 @@ import { parseHex, type Rgb } from '../core/colour.ts';
 import { composeFolios, scriptOf, type FolioDraw, type Pose } from '../core/compose.ts';
 import { depthOf } from '../core/deck.ts';
 import { coveredAt, FLOOD, groundIsStill, pageOf } from '../core/ground.ts';
-import {
-  aboutAt, DEPTH, folioAt, lineOf, mountedAt, openedPicture, paintingAt, type AboutPlace,
-} from '../core/layout.ts';
+import { aboutAt, DEPTH, folioAt, lineOf, mountedAt, openedPicture } from '../core/layout.ts';
 import { clamp, lerp, lerpRect, smoothstep, type Rect } from '../core/math.ts';
 import { lifeSizeRect } from '../core/measure.ts';
 import { workAt } from '../core/sequence.ts';
@@ -25,28 +23,19 @@ const inkOf = (c: Colours): Ink => {
   return ink;
 };
 
-export const aboutOf = ({ frame, aboutHeight }: AppState): AboutPlace => aboutAt(frame, aboutHeight);
+export const aboutOf = ({ frame, aboutHeight }: AppState): Rect => aboutAt(frame, aboutHeight);
 
-/** What her name stands around: the painting, or the text about her once the folio is turned over. */
-const frontOf = (state: AppState, work: number): Rect => {
-  const painting = paintingAt(state.frame, state.works[work]!.aspect);
-  return state.turned.x > 0 ? lerpRect(painting, aboutOf(state).front, smoothstep(0, 1, state.turned.x)) : painting;
-};
+const pageAt = (state: AppState, slot: number, colours?: Colours): PageDraw => ({
+  work: workAt(state.sequence, slot),
+  script: scriptOf(slot),
+  filled: state.filled.get(slot) ?? 0,
+  ...inkOf(colours ?? coloursAt(state, slot)),
+});
 
-/** Beside an opened painting her name stands in the corner, and beside the text about her where that needs its place. */
-export const cornerOf = (state: AppState): number =>
-  Math.max(state.open.x, state.turned.x > 0 && aboutOf(state).crowded ? state.turned.x : 0);
-
-const pageAt = (state: AppState, slot: number, colours?: Colours): PageDraw => {
-  const work = workAt(state.sequence, slot);
-  return {
-    work,
-    script: scriptOf(slot),
-    front: frontOf(state, work),
-    corner: cornerOf(state),
-    filled: state.filled.get(slot) ?? 0,
-    ...inkOf(colours ?? coloursAt(state, slot)),
-  };
+/** What the strokes of the pointer uncover: the next page while its paint is wet. Under them her name stays as it is. */
+const uncovered = (state: AppState, slot: number): PageDraw => {
+  const { page, paint } = inkOf(coloursAt(state, slot + 1));
+  return { ...pageAt(state, slot), page, paint };
 };
 
 type Pages = Pick<SceneDraw, 'from' | 'to' | 'f'>;
@@ -68,7 +57,7 @@ const pagesOf = (state: AppState): Pages => {
     return f >= 1 ? { from: to, to: null, f: 0 } : { from: pageAt(state, ground.from), to, f };
   }
   const slot = Math.round(deck.pos.x);
-  return { from: pageAt(state, slot), to: state.trail.strokes.length > 0 ? pageAt(state, slot + 1) : null, f: 0 };
+  return { from: pageAt(state, slot), to: state.trail.strokes.length > 0 ? uncovered(state, slot) : null, f: 0 };
 };
 
 /** A work at its real size, moved to where a visitor has pushed it. */
@@ -88,7 +77,7 @@ export const poseOf = (state: AppState): Pose => ({
   open: state.open.x,
   turned: state.turned.x,
   turnedSlot: state.turnedSlot,
-  back: aboutOf(state).back,
+  back: aboutOf(state),
   squared: state.squared.x,
   intro: state.intro.brush,
   view: state.view,
@@ -160,7 +149,6 @@ export const sceneOf = (state: AppState, folios: readonly FolioDraw[], now: numb
     source: sourceOf(state, folios),
     trail: state.trail,
     field: state.intro.brush < 1 ? { work: workAt(state.sequence, state.ground.from), grow: state.intro.grow } : null,
-    lens: state.lens,
     air: airOf(state, pages),
     folios: folios.map((pose) => paintOf(state, pose)),
   };

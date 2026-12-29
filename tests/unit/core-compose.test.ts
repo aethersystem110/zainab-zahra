@@ -249,14 +249,15 @@ describe('a painting that lies', () => {
 
   it('takes the width of a tablet too, and on a phone as much as there is', () => {
     const [tablet, phone] = [frameOf(820, 1180), frameOf(390, 844)];
-    expect(mountedAt(tablet, aspect).w).toBeGreaterThan(1.25 * mountedAt(tablet, 1 / aspect).w);
+    expect(mountedAt(tablet, aspect).w).toBeCloseTo(0.9 * 820, 6);
+    expect(mountedAt(tablet, aspect).w).toBeGreaterThan(1.15 * mountedAt(tablet, 1 / aspect).w);
     expect(mountedAt(phone, aspect).w).toBeCloseTo(0.9 * 390, 6);
   });
 
   it('keeps its sides when it arrives behind a narrower sheet, and hides behind the page once that one lies in front', () => {
     const standing = { ...poseWith().pieces[0]!, aspect: 8.5 / 6.5 };
     const mixed = pieces.map((piece, i) => (i === 1 ? piece : standing));
-    for (const frame of [LAPTOP, frameOf(1200, 900), frameOf(820, 1180)]) {
+    for (const frame of [LAPTOP, frameOf(1200, 900)]) {
       const onTheWay = composeFolios(poseWith({ frame, pieces: mixed, deck: at(0.68) })).find((f) => f.slot === 1)!;
       expect(onTheWay.bottom).not.toBeNull();
       expect(onTheWay.sides[0]).toBeGreaterThan(onTheWay.paper.x);

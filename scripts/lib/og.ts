@@ -21,7 +21,7 @@ const QUALITIES = [90, 84, 78, 70, 60, 48];
 /** The ink line round the letters: pixels wide, and how much of the painting it covers. */
 export const OUTLINE = 1.1;
 export const OUTLINE_STRENGTH = 0.5;
-/** A drop of ink in the colour of thin letters, as on the site. */
+/** A drop of ink in the colour of thin letters. On the site they are smaller and need more of it. */
 export const INKED = 0.2;
 
 export interface OgSource {

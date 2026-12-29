@@ -13,7 +13,6 @@ describe('what lies under the pointer', () => {
       const { x, y, w, h } = v.folios.find((f) => f.depth === 0)!.picture;
       const spot = spotAt(v.state, v.folios, x + w / 2, y + h / 2);
       expect(spot.on).toBe('front');
-      if (spot.on === 'front') expect([spot.u, spot.v].map((n) => n.toFixed(6))).toEqual(['0.500000', '0.500000']);
     }
   });
 
@@ -61,21 +60,6 @@ describe('what lies under the pointer', () => {
     }
   });
 
-  test('a spot on the painting is always a share from 0 to 1, also while the deck moves', () => {
-    const random = seeded(7);
-    for (const window of WINDOWS) {
-      const v = new Visitor({ window });
-      for (let i = 0; i < 150; i += 1) {
-        if (i % 40 === 0) v.doesNow((s, now) => act.step(s, 1, now));
-        v.frame();
-        const spot = spotAt(v.state, v.folios, random() * window[0], random() * window[1]);
-        if (spot.on !== 'front') continue;
-        expect(Math.min(spot.u, spot.v)).toBeGreaterThanOrEqual(0);
-        expect(Math.max(spot.u, spot.v)).toBeLessThanOrEqual(1);
-      }
-    }
-  });
-
   test('the corner of the window is the page', () => {
     const v = new Visitor();
     expect(spotAt(v.state, v.folios, 2, 2)).toEqual({ on: 'page' });
@@ -83,12 +67,13 @@ describe('what lies under the pointer', () => {
 });
 
 describe('a mouse over the deck', () => {
-  test('makes her name the magnifying glass over the painting, and only there', () => {
-    const v = pointer(new Visitor(), 720, 520);
+  test('is near the painting only over the painting, which then leans towards it', () => {
+    const v = pointer(new Visitor(), 620, 520);
     v.settle();
-    expect(v.scene.lens.amount).toBe(1);
+    expect(v.state.near).toBe(true);
+    expect(v.state.tilt[0]).toBeLessThan(0);
     pointer(v, 5, 5).settle();
-    expect(v.scene.lens.amount).toBe(0);
+    expect(v.state.near).toBe(false);
   });
 
   const pointsBehind = (v: Visitor, slot: number): Visitor =>
@@ -124,11 +109,20 @@ describe('a mouse over the deck', () => {
     expect(v.settle()).toBeLessThan(2);
   });
 
+  test('leaves her name alone, also where its strokes go over it', () => {
+    const v = new Visitor();
+    for (let i = 0; i < 12; i += 1) pointer(v, 1100 + i * 25, 44).frame();
+    const { from, to } = v.scene;
+    expect(to).not.toBeNull();
+    expect([to!.script, to!.work, to!.filled, to!.name, to!.ink]).toEqual([from.script, from.work, from.filled, from.name, from.ink]);
+    expect(to!.page).not.toEqual(from.page);
+  });
+
   test('leaves strokes on the page that dry away', () => {
     const v = new Visitor();
     for (let i = 0; i < 12; i += 1) pointer(v, 20 + i * 15, 40).frame();
     expect(v.scene.trail?.strokes.length).toBeGreaterThan(1);
-    expect(v.scene.to?.work).toBe(1);
+    expect(v.scene.to?.page).toEqual(new Visitor({ work: 1 }).scene.from.page);
     expect(v.settle()).toBeLessThan(3);
     expect(v.scene.trail?.strokes).toEqual([]);
     expect(v.scene.to).toBeNull();
@@ -141,15 +135,15 @@ describe('a mouse over the deck', () => {
     for (let i = 0; i < 60; i += 1) pointer(v, random() * 1440, random() * 900, random).frame();
     v.does(pointAway).settle();
     const after = looks(v);
-    expect({ ...after, lens: alone.lens, trail: alone.trail }).toEqual(alone);
-    expect(after.lens.amount).toBe(0);
+    expect({ ...after, trail: alone.trail }).toEqual(alone);
+    expect(v.state.near).toBe(false);
   });
 
   test('does nothing to an opened painting, the text about her or the opening scene', () => {
     for (const visit of [{ mode: 'work' }, { mode: 'about' }, { withIntro: true }] as const) {
       const v = new Visitor(visit);
       for (let i = 0; i < 10; i += 1) pointer(v, 30 + i * 40, 60).frame();
-      expect([v.state.trail.strokes.length, v.state.lens.amount, v.state.lifts.size, ...v.state.tilt]).toEqual([0, 0, 0, 0, 0]);
+      expect([v.state.trail.strokes.length, v.state.near, v.state.lifts.size, ...v.state.tilt]).toEqual([0, false, 0, 0, 0]);
     }
   });
 

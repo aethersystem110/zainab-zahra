@@ -1,7 +1,7 @@
 /** Looks for the spots of a picture that fill her name well: of one strong colour, and clear of the page. */
-import { frameOf, mountedAt, paintingAt } from '../../src/core/layout.ts';
+import { frameOf } from '../../src/core/layout.ts';
 import { smoothstep } from '../../src/core/math.ts';
-import { nameAt, wordsOf } from '../../src/core/name.ts';
+import { widthInLetters, wordsOf } from '../../src/core/name.ts';
 import type { Colours, Point, Script } from '../../src/core/types.ts';
 import { chroma, hexToRgb, rgbToLab } from './colour.ts';
 import type { Lab } from './colour.ts';
@@ -96,8 +96,8 @@ export function dotsIn(sheet: WordSheet, side: Side, script: Script, aspect: num
   const { cell } = sheet;
   const middles = (length: number): readonly number[] => Array.from({ length: DOTS }, (_, i) => ((i + 0.5) / DOTS) * length);
   const dots = middles(cell.h).flatMap((y) => middles(cell.w).map((x) => [x, y] as const)).filter(([x, y]) => distanceAt(sheet, word, x, y) > 0);
-  const { rect } = nameAt(sheet, script, frame, paintingAt(frame, aspect))[index];
-  const scale = rect.w / cell.w / mountedAt(frame, aspect).w;
+  // pixels of the sheet, first in type sizes and then in widths of the picture
+  const scale = 1 / (word.em * cell.w * widthInLetters(script, frame, aspect));
   return {
     x: Float32Array.from(dots, ([x]) => (x - cell.w / 2) * scale),
     y: Float32Array.from(dots, ([, y]) => (y - cell.h / 2) * scale),

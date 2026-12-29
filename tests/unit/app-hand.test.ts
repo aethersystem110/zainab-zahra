@@ -126,22 +126,33 @@ describe('one finger on the deck', () => {
 });
 
 describe('a finger that rests', () => {
-  test('is a magnifying glass on the painting in front, wherever it goes, until it is lifted', () => {
+  test('makes the painting in front lean towards it until it is lifted', () => {
     const v = visit(PHONE);
     const before = looks(v);
     const [x, y] = middle(v);
-    v.down(x, y).rests().waits(0.5);
-    expect([v.state.lensOn, v.state.lens.u, v.state.lens.v]).toEqual([true, expect.closeTo(0.5, 6), expect.closeTo(0.5, 6)]);
-    v.drags({ 1: [-60, 40] });
-    expect(v.state.lens.u).toBeLessThan(0.4);
+    v.down(x - 80, y).rests().waits(0.5);
+    expect(v.state.near).toBe(true);
+    expect(v.state.tilt[0]).toBeLessThan(-0.01);
     expect([v.state.mode, v.front, v.state.deck.held]).toEqual(['deck', 0, false]);
     v.up().settle();
-    expect([v.state.mode, v.state.lens.amount]).toEqual(['deck', 0]);
+    expect([v.state.mode, v.state.near, ...v.state.tilt]).toEqual(['deck', false, 0, 0]);
     expect(looks(v).folios).toEqual(before.folios);
   });
 
+  test('still turns the deck when it moves on, however long it has rested', () => {
+    for (const [dx, dy] of [[-300, 0], [0, 320]] as const) {
+      const [quick, rested] = [visit(PHONE), visit(PHONE)];
+      quick.down(...middle(quick)).drags({ 1: [dx, dy] }).up().settle();
+      rested.down(...middle(rested)).rests().waits(0.6).drags({ 1: [dx, dy] }).up();
+      expect([rested.state.near, ...rested.state.tiltTarget]).toEqual([false, 0, 0]);
+      rested.settle();
+      expect([rested.state.mode, rested.front], `${dx} ${dy}`).toEqual(['deck', quick.front]);
+      expect(rested.front).toBe(1);
+    }
+  });
+
   test('asks for nothing on the page, on the folios behind and in an opened painting', () => {
-    const asks = (v: Visitor, x: number, y: number): boolean => v.down(x, y).rests().state.lensOn;
+    const asks = (v: Visitor, x: number, y: number): boolean => v.down(x, y).rests().state.near;
     const deck = visit(PHONE);
     expect([asks(deck, ...onStrip(deck, 1)), asks(visit(PHONE), 2, 830), asks(opened(PHONE), 195, 400)]).toEqual([false, false, false]);
   });
@@ -150,9 +161,9 @@ describe('a finger that rests', () => {
     const quick = visit(PHONE);
     expect(quick.down(...middle(quick)).waits(0.2).up().state.mode).toBe('work');
     const slow = visit(PHONE);
-    expect(slow.down(...middle(slow)).rests().state.lensOn).toBe(true);
+    expect(slow.down(...middle(slow)).rests().state.near).toBe(true);
     slow.waits(0.2).up();
-    expect([slow.state.mode, slow.state.lensOn]).toEqual(['work', false]);
+    expect([slow.state.mode, slow.state.near]).toEqual(['work', false]);
     expect(slow.settle()).toBeLessThan(5);
     expect(looks(slow).folios).toEqual(looks(opened(PHONE)).folios);
   });

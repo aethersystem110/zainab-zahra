@@ -93,7 +93,7 @@ export const plain = ({ before, link, after }: LinkedSentence): string => before
 const withoutThe = (museum: string): string => museum.replace(/^the\s+/i, '');
 
 /**
- * Null for her own paintings. Her name stands around them in large letters, so it says first that they are not hers.
+ * Null for her own paintings. Her name stands on every page, so it says first of the others that they are not hers.
  * The deck shows no other facts on a phone, so there it also says when only a part is shown. The number at the museum
  * matters only to someone who has come closer, and has to fit on one line of a phone.
  */

@@ -81,6 +81,11 @@ test('paper gets a painting to a sheet, and of an opened one only that sheet', a
   expect(await sheets(page)).toBe(1);
 });
 
+test('her own letters are there before somebody prints, although only the plain page uses them', async ({ page }) => {
+  await open(page);
+  await expect.poll(() => page.evaluate(() => document.fonts.check("20px 'Zainab Name'"))).toBe(true);
+});
+
 test('a wrong address says so and leads back', async ({ page }) => {
   const answer = await page.goto('./work/nothing-like-this/');
   expect(answer?.status()).toBe(404);

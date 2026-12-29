@@ -21,6 +21,9 @@ const showOnly = (chosen: HTMLElement | null): void => {
  */
 export const listenToPrinter = (stateNow: () => AppState | null, back: () => void): void => {
   let focused: Element | null = null;
+  // the letters of her name on the plain page: the painted one does not need them, and paper does not wait for a font.
+  // If they never come, paper gets another serif
+  document.fonts.load("1em 'Zainab Name'").catch(() => undefined);
   addEventListener('beforeprint', () => {
     const state = stateNow();
     focused = document.activeElement;

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { chroma, contrast, hexToRgb, mix, rgbToLab } from '../../scripts/lib/colour.ts';
 import type { Lab } from '../../scripts/lib/colour.ts';
 import type { Pixels } from '../../scripts/lib/pixels.ts';
-import { tidyPoint } from '../../scripts/lib/choose.ts';
+import { cardWidth, tidyPoint } from '../../scripts/lib/choose.ts';
 import { asLines, draftFrom, draftIn, toAddByHand } from '../../scripts/lib/suggest-draft.ts';
 import {
   bestLetters, candidatesIn, clearOf, dotsIn, fieldOf, lettersAt, pickApart, scoreSpot,
@@ -312,7 +312,7 @@ describe('an unfinished work.json', () => {
 describe('the sheet to judge by', () => {
   it('shows the spots inside her name on the page colour', async () => {
     const cells = (['left', 'right'] as const).map((side) => ({ side, at: [5 / 6, 0.5] as const, zoom: 7, mark: 'L1', caption: `${side} <1> & more` }));
-    const source = { picture: PICTURE, shown: all(PICTURE), card: CARD, colours: { page: PAGE, paint: PAGE, name: BLUE, ink: '#1b2a1c' }, pigments: [{ name: 'bright red', hex: RED }], cells };
+    const source = { picture: PICTURE, shown: all(PICTURE), card: cardWidth(all(PICTURE)), colours: { page: PAGE, paint: PAGE, name: BLUE, ink: '#1b2a1c' }, pigments: [{ name: 'bright red', hex: RED }], cells };
     const { data, info } = await sharp(await drawSheet(source, words)).raw().toBuffer({ resolveWithObject: true });
     expect([info.width, info.height, info.channels]).toEqual([1880, 1010, 3]);
     const colourAt = (x: number, y: number): Lab => rgbToLab([data[(y * info.width + x) * 3]!, data[(y * info.width + x) * 3 + 1]!, data[(y * info.width + x) * 3 + 2]!]);

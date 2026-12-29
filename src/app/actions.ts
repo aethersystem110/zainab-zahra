@@ -38,7 +38,7 @@ const putAway = (state: AppState): AppState => ({
   lifeSize: false,
   lifeShift: NO_WAY,
   onlyHex: null,
-  lensOn: false,
+  near: false,
   liftSlot: null,
   trail: EMPTY_TRAIL,
 });
