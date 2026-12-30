@@ -1,7 +1,7 @@
 # Zainab Zahra
 
 The portfolio of Zainab Zahra, who paints Mughal miniatures and abstracts:
-<https://aethersystem110.github.io/zainab-zahra/>
+<https://hall-i-tila.com/>
 
 It shows twelve of her paintings, all from 2026.
 
