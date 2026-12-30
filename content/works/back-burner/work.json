@@ -3,10 +3,10 @@
   "date": "2026",
   "medium": "gouache on wasli",
   "dimensions": "8.5” x 6.5”",
-  "size": { "width": 165, "height": 216 },
+  "size": { "width": 216, "height": 165 },
   "description": "Four ribbed panes glow yellow and orange on black, two large and two small. Soft shadows drift across them.",
   "colours": { "page": "#f4e7c8", "paint": "#f0b23f", "name": "#e0a02f", "ink": "#232326" },
-  "letters": { "zoom": 6, "left": [0.542, 0.16], "right": [0.847, 0.16] },
+  "letters": { "zoom": 6, "left": [0.229, 0.155], "right": [0.507, 0.955] },
   "pigments": [
     { "name": "golden orange", "hex": "#e8a411" },
     { "name": "bright yellow", "hex": "#f3d769" },
